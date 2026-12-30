@@ -1,0 +1,7 @@
+/// A plug-in that greets the person named in its JSON input.
+Package {
+    name: "greet"
+    caps: []
+    deps: [Dep { name: "extism_pdk", caps: [], allow_ffi: true }]
+    ffi: Ffi { symbols: ["greet"] }
+}

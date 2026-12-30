@@ -1,0 +1,10 @@
+/// Extism plug-in development kit for Blood.
+Package {
+    name: "extism_pdk"
+    src: "."
+    caps: []
+    ffi: Ffi {
+        symbols: ["blood_extism_*"]
+        common: Link { c_sources: ["shim.c"] }
+    }
+}

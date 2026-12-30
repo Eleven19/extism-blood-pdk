@@ -1,0 +1,99 @@
+/*
+ * The Extism kernel functions, for Blood.
+ *
+ * An Extism plug-in must import these functions from the module
+ * "extism:host/env". Blood 0.0.27 cannot name the import module of an
+ * `extern service`, so this file does. It also copies bytes between the
+ * plug-in's memory and the kernel's memory.
+ */
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __wasm__
+
+#define KERNEL(name) __attribute__((import_module("extism:host/env"), import_name(name)))
+
+KERNEL("input_length") uint64_t kernel_input_length(void);
+KERNEL("input_load_u8") uint32_t kernel_input_load_u8(uint64_t offset);
+KERNEL("input_load_u64") uint64_t kernel_input_load_u64(uint64_t offset);
+KERNEL("alloc") uint64_t kernel_alloc(uint64_t length);
+KERNEL("store_u8") void kernel_store_u8(uint64_t offset, uint32_t byte);
+KERNEL("store_u64") void kernel_store_u64(uint64_t offset, uint64_t word);
+KERNEL("output_set") void kernel_output_set(uint64_t offset, uint64_t length);
+KERNEL("error_set") void kernel_error_set(uint64_t offset);
+KERNEL("log_trace") void kernel_log_trace(uint64_t offset);
+KERNEL("log_debug") void kernel_log_debug(uint64_t offset);
+KERNEL("log_info") void kernel_log_info(uint64_t offset);
+KERNEL("log_warn") void kernel_log_warn(uint64_t offset);
+KERNEL("log_error") void kernel_log_error(uint64_t offset);
+
+uint64_t blood_extism_input_length(void) { return kernel_input_length(); }
+
+void blood_extism_input_read(uint8_t *out, size_t length) {
+  size_t i = 0;
+  for (; length - i >= 8; i += 8) {
+    uint64_t word = kernel_input_load_u64(i);
+    __builtin_memcpy(out + i, &word, 8);
+  }
+  for (; i < length; i++) out[i] = (uint8_t)kernel_input_load_u8(i);
+}
+
+/* Copies bytes into a new kernel block and returns its offset. */
+static uint64_t to_kernel(const uint8_t *bytes, size_t length) {
+  uint64_t block = kernel_alloc(length);
+  size_t i = 0;
+  for (; length - i >= 8; i += 8) {
+    uint64_t word;
+    __builtin_memcpy(&word, bytes + i, 8);
+    kernel_store_u64(block + i, word);
+  }
+  for (; i < length; i++) kernel_store_u8(block + i, bytes[i]);
+  return block;
+}
+
+/* The host reads the output and error blocks after the call, so they stay. */
+void blood_extism_output(const uint8_t *bytes, size_t length) {
+  kernel_output_set(to_kernel(bytes, length), length);
+}
+
+void blood_extism_error(const uint8_t *bytes, size_t length) {
+  kernel_error_set(to_kernel(bytes, length));
+}
+
+/* The host frees the block. An empty block has no offset to log, so skip it. */
+void blood_extism_log(uint32_t level, const uint8_t *bytes, size_t length) {
+  if (length == 0) return;
+  uint64_t block = to_kernel(bytes, length);
+  switch (level) {
+    case 0: kernel_log_trace(block); break;
+    case 1: kernel_log_debug(block); break;
+    case 2: kernel_log_info(block); break;
+    case 3: kernel_log_warn(block); break;
+    default: kernel_log_error(block); break;
+  }
+}
+
+#else
+
+/*
+ * There is no Extism kernel in a native build. These definitions let native
+ * tests link; the tests provide `extism_pdk.Host.Capture` and never get here.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+
+static void no_kernel(void) {
+  fputs("extism_pdk: no Extism kernel in a native build; "
+        "provide extism_pdk.Host.Capture in tests\n", stderr);
+  abort();
+}
+
+uint64_t blood_extism_input_length(void) { no_kernel(); return 0; }
+void blood_extism_input_read(uint8_t *out, size_t length) { (void)out; (void)length; no_kernel(); }
+void blood_extism_output(const uint8_t *bytes, size_t length) { (void)bytes; (void)length; no_kernel(); }
+void blood_extism_error(const uint8_t *bytes, size_t length) { (void)bytes; (void)length; no_kernel(); }
+void blood_extism_log(uint32_t level, const uint8_t *bytes, size_t length) {
+  (void)level; (void)bytes; (void)length; no_kernel();
+}
+
+#endif

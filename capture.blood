@@ -1,0 +1,59 @@
+/// A plug-in host kept in memory, for native tests.
+namespace extism_pdk
+
+/// One message that a plug-in logged.
+@derive(Eq, Show)
+pub struct LogLine {
+    pub level: LogLevel
+    pub message: str
+}
+
+priv struct CaptureState {
+    priv output: Vec<u8>
+    priv error: Option<str>
+    priv log: Vec<LogLine>
+}
+
+/// What a test reads back from [[Host.Capture]].
+pub service Captured {
+    /// The last output as text, or `Malformed` at the first byte that is not UTF-8.
+    fn output_text() -> str fails { std.Malformed };
+    /// The last error message, if the plug-in set one.
+    fn last_error() -> Option<str>;
+    /// The log messages, oldest first.
+    fn log_lines() -> Vec<LogLine>;
+}
+
+/// A host that passes `input` to the plug-in and keeps what it answers. Read the answer with
+/// [[Captured]].
+pub layer Host.Capture(input: str): Host, Captured {
+    let state: std.sync.Shared<std.sync.Mutex<CaptureState>> =
+        std.sync.Shared.new_mutex<CaptureState>(CaptureState { output: [], error: .None, log: [] })
+    fn input() -> Vec<u8> { std.bytes.of_str(input) }
+    fn output(bytes: [u8]) {
+        std.sync.Shared.with_mutex<CaptureState, ()>(state, { mut st => st.output = bytes.to_vec() })
+    }
+    fn error(message: str) {
+        std.sync.Shared.with_mutex<CaptureState, ()>(state, { mut st => st.error = .Some(message.clone()) })
+    }
+    fn log(level: LogLevel, message: str) {
+        std.sync.Shared.with_mutex<CaptureState, ()>(state, { mut st =>
+            st.log.push(LogLine { level, message: message.clone() })
+        })
+    }
+    fn output_text() -> str fails { std.Malformed } {
+        let bytes: Vec<u8> = []
+        std.sync.Shared.with_mutex<CaptureState, ()>(state, { mut st => bytes = st.output.clone() })
+        std.text.from_utf8(bytes)?
+    }
+    fn last_error() -> Option<str> {
+        let message: Option<str> = .None
+        std.sync.Shared.with_mutex<CaptureState, ()>(state, { mut st => message = st.error.clone() })
+        message
+    }
+    fn log_lines() -> Vec<LogLine> {
+        let lines: Vec<LogLine> = []
+        std.sync.Shared.with_mutex<CaptureState, ()>(state, { mut st => lines = st.log.clone() })
+        lines
+    }
+}

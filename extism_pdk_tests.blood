@@ -1,0 +1,33 @@
+namespace extism_pdk
+
+test "input_text reads what the host passed" {
+    provide { Host.Capture("héllo") } { assert input_text()? == "héllo" }
+}
+
+test "output_text sets the result, and the last call wins" {
+    provide { Host.Capture("") } {
+        output_text("one")
+        output_text("two")
+        assert Captured.output_text()? == "two"
+        assert Captured.last_error().is_none()
+    }
+}
+
+test "fail_with sets the error and returns a failure code" {
+    provide { Host.Capture("") } {
+        assert fail_with("no name") == 1
+        assert Captured.last_error() == Option.Some("no name")
+        assert Captured.output_text()? == ""
+    }
+}
+
+test "log keeps the level, the text and the order" {
+    provide { Host.Capture("") } {
+        Host.log(.Info, "start")
+        Host.log(.Error, "stop")
+        let lines = Captured.log_lines()
+        assert lines.len() == 2
+        assert lines[0] == LogLine { level: .Info, message: "start" }
+        assert lines[1] == LogLine { level: .Error, message: "stop" }
+    }
+}

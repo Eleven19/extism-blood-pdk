@@ -1,0 +1,23 @@
+namespace greet
+
+@derive(std.Json)
+struct Request { name: str }
+
+@derive(std.Json)
+struct Reply { greeting: str }
+
+fn run() -> i32 needs { extism_pdk.Host } {
+    let text = extism_pdk.input_text() catch { std.Malformed { .. } => {
+        return extism_pdk.fail_with("the input is not UTF-8")
+    } }
+    let request = match try std.json.decode<Request>(text) {
+        .Ok(request) => request
+        .Err(e) => return extism_pdk.fail_with("the input is not a request: ${e.format()}")
+    }
+    extism_pdk.Host.log(.Info, "greeting ${request.name}")
+    extism_pdk.output_text(std.json.encode(Reply { greeting: "Hello, ${request.name}!" }))
+    0
+}
+
+@export("greet")
+pub fn greet() -> i32 { provide { extism_pdk.Live } { run() } }

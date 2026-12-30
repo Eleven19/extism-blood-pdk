@@ -1,0 +1,16 @@
+namespace greet
+
+test "greets by name" {
+    provide { extism_pdk.Host.Capture("{\"name\":\"Ada\"}") } {
+        assert run() == 0
+        assert extism_pdk.Captured.output_text()? == "{\"greeting\":\"Hello, Ada!\"}"
+        assert extism_pdk.Captured.log_lines().len() == 1
+    }
+}
+
+test "reports input that is not a request" {
+    provide { extism_pdk.Host.Capture("{}") } {
+        assert run() == 1
+        assert extism_pdk.Captured.last_error().is_some()
+    }
+}

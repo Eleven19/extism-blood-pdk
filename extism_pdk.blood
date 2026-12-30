@@ -1,0 +1,75 @@
+/// Write Extism plug-ins in Blood.
+///
+/// A plug-in function reads its input with [[input]] or [[input_text]], and answers with
+/// [[output]] or [[fail_with]]. It needs only [[Host]]: provide [[Live]] in the exported
+/// function, and [[Host.Capture]] in a native test.
+namespace extism_pdk
+
+/// How important a log message is.
+@derive(Copy, Eq, Show)
+pub enum LogLevel {
+    Trace
+    Debug
+    Info
+    Warn
+    Error
+}
+
+/// What a plug-in can ask of the program that runs it.
+pub service Host {
+    /// The bytes that the host passed to this call.
+    fn input() -> Vec<u8>;
+    /// Sets the result of this call. The last call wins.
+    fn output(bytes: [u8]);
+    /// Sets the error message of this call. The host reports it when the function returns non-zero.
+    fn error(message: str);
+    /// Sends a message to the host's log. An empty message is not sent.
+    fn log(level: LogLevel, message: str);
+}
+
+/// The Extism kernel functions that `shim.c` imports. Use [[Host]] instead.
+pub extern service Kernel {
+    fn input_length() -> u64 = "blood_extism_input_length"
+    fn input_read(mut out: [u8]) = "blood_extism_input_read"
+    fn output(bytes: [u8]) = "blood_extism_output"
+    fn error(bytes: [u8]) = "blood_extism_error"
+    fn log(level: u32, bytes: [u8]) = "blood_extism_log"
+}
+
+/// The host that runs the plug-in, over the Extism kernel.
+pub layer Host.Extism: Host needs { Kernel } {
+    fn input() -> Vec<u8> {
+        let bytes = Vec.filled<u8>(Kernel.input_length(), 0)
+        Kernel.input_read(mut bytes)
+        bytes
+    }
+    fn output(bytes: [u8]) { Kernel.output(bytes) }
+    fn error(message: str) { Kernel.error(std.bytes.of_str(message)) }
+    fn log(level: LogLevel, message: str) {
+        let code: u32 = match level {
+            .Trace => 0
+            .Debug => 1
+            .Info => 2
+            .Warn => 3
+            .Error => 4
+        }
+        Kernel.log(code, std.bytes.of_str(message))
+    }
+}
+
+/// Everything an exported plug-in function provides.
+pub layer Live = { Kernel, Host.Extism }
+
+/// The input as text, or `Malformed` at the first byte that is not UTF-8.
+pub fn input_text() -> str needs { Host } fails { std.Malformed } {
+    std.text.from_utf8(Host.input())?
+}
+
+/// Sets the result of this call to `text`.
+pub fn output_text(text: str) needs { Host } { Host.output(std.bytes.of_str(text)) }
+
+/// Sets the error message and returns the exit code of a failed plug-in function.
+pub fn fail_with(message: str) -> i32 needs { Host } {
+    Host.error(message)
+    1
+}
