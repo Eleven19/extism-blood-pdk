@@ -21,6 +21,7 @@ KERNEL("store_u8") void kernel_store_u8(uint64_t offset, uint32_t byte);
 KERNEL("store_u64") void kernel_store_u64(uint64_t offset, uint64_t word);
 KERNEL("output_set") void kernel_output_set(uint64_t offset, uint64_t length);
 KERNEL("error_set") void kernel_error_set(uint64_t offset);
+KERNEL("get_log_level") int32_t kernel_get_log_level(void);
 KERNEL("log_trace") void kernel_log_trace(uint64_t offset);
 KERNEL("log_debug") void kernel_log_debug(uint64_t offset);
 KERNEL("log_info") void kernel_log_info(uint64_t offset);
@@ -62,9 +63,13 @@ void blood_extism_error(const uint8_t *bytes, size_t length) {
   kernel_error_set(to_kernel(bytes, length));
 }
 
-/* The host frees the block. An empty block has no offset to log, so skip it. */
+/*
+ * The host frees the block. An empty block has no offset to log, so skip it.
+ * Also skip a message that the host would discard: the level of a host that
+ * does not log is INT32_MAX.
+ */
 void blood_extism_log(uint32_t level, const uint8_t *bytes, size_t length) {
-  if (length == 0) return;
+  if (length == 0 || (int32_t)level < kernel_get_log_level()) return;
   uint64_t block = to_kernel(bytes, length);
   switch (level) {
     case 0: kernel_log_trace(block); break;
