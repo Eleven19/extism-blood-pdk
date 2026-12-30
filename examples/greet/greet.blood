@@ -6,17 +6,17 @@ struct Request { name: str }
 @derive(std.Json)
 struct Reply { greeting: str }
 
-fn run() -> i32 needs { extism_pdk.Host } {
-    let text = extism_pdk.input_text() catch { std.Malformed { .. } => {
-        return extism_pdk.fail_with("the input is not UTF-8")
-    } }
-    let request = match try std.json.decode<Request>(text) {
-        .Ok(request) => request
-        .Err(e) => return extism_pdk.fail_with("the input is not a request: ${e.format()}")
-    }
+@derive(Copy, Show)
+enum Refusal { NoName }
+
+fn greeting(request: Request) -> Reply needs { extism_pdk.Host } fails { Refusal } {
+    if request.name.is_empty() { fail .NoName }
     extism_pdk.Host.log(.Info, "greeting ${request.name}")
-    extism_pdk.output_text(std.json.encode(Reply { greeting: "Hello, ${request.name}!" }))
-    0
+    Reply { greeting: "Hello, ${request.name}!" }
+}
+
+fn run() -> i32 needs { extism_pdk.Host } {
+    extism_pdk.run_json({ request => try greeting(request) })
 }
 
 @export("greet")

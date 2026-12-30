@@ -14,3 +14,10 @@ test "reports input that is not a request" {
         assert extism_pdk.Captured.last_error().is_some()
     }
 }
+
+test "refuses an empty name" {
+    provide { extism_pdk.Host.Capture("{\"name\":\"\"}") } {
+        assert run() == 1
+        assert extism_pdk.Captured.last_error() == Option.Some("Refusal.NoName")
+    }
+}

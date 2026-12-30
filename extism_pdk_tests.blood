@@ -31,3 +31,75 @@ test "log keeps the level, the text and the order" {
         assert lines[1] == LogLine { level: .Error, message: "stop" }
     }
 }
+
+@derive(Copy, Show)
+enum Refusal { NoName, TooLong { max: u64 } }
+
+@derive(std.Json)
+struct Request { name: str }
+
+@derive(std.Json)
+struct Reply { greeting: str }
+
+fn greeting(name: str) -> str fails { Refusal } {
+    if name.len() == 0 { fail .NoName }
+    if name.len() > 5 { fail .TooLong { max: 5 } }
+    "Hello, $name!"
+}
+
+fn reply(request: Request) -> Reply fails { Refusal } {
+    Reply { greeting: greeting(request.name)? }
+}
+
+test "run_text answers with the text that the body returns" {
+    provide { Host.Capture("Ada") } {
+        assert run_text({ name => try greeting(name) }) == 0
+        assert Captured.output_text()? == "Hello, Ada!"
+        assert Captured.last_error().is_none()
+    }
+}
+
+test "run_text reports the failure of the body and sets no output" {
+    provide { Host.Capture("Augusta") } {
+        assert run_text({ name => try greeting(name) }) == 1
+        assert Captured.last_error() == Option.Some("Refusal.TooLong { max: 5 }")
+        assert Captured.output_text()? == ""
+    }
+}
+
+@derive(Copy)
+struct Limit { max: u64 }
+
+impl std.Show for Limit {
+    fn show(x: Self, mut s: str) { s.push("use at most ${x.max} letters") }
+}
+
+test "an error type can write its own message" {
+    provide { Host.Capture("Ada") } {
+        assert run_text({ _ => Result<str, Limit>.Err(Limit { max: 2 }) }) == 1
+        assert Captured.last_error() == Option.Some("use at most 2 letters")
+    }
+}
+
+test "run_json decodes the input and encodes the reply" {
+    provide { Host.Capture("{\"name\":\"Ada\"}") } {
+        assert run_json({ request => try reply(request) }) == 0
+        assert Captured.output_text()? == "{\"greeting\":\"Hello, Ada!\"}"
+    }
+}
+
+test "run_json reports the failure of the body" {
+    provide { Host.Capture("{\"name\":\"\"}") } {
+        assert run_json({ request => try reply(request) }) == 1
+        assert Captured.last_error() == Option.Some("Refusal.NoName")
+    }
+}
+
+test "run_json reports input that it cannot decode, and does not call the body" {
+    provide { Host.Capture("{}") } {
+        let calls: u64 = 0
+        assert run_json({ request => { calls += 1; try reply(request) } }) == 1
+        assert calls == 0
+        assert (Captured.last_error() ?? "").starts_with("the input is not valid: field `name`")
+    }
+}
