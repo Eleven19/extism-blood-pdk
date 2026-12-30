@@ -106,16 +106,20 @@ void blood_extism_var_set(const uint8_t *key, size_t key_length,
 /* Offset 0 is not a block, and has the length 0. */
 uint64_t blood_extism_block_length(uint64_t block) { return kernel_length(block); }
 
-/* Copies a block out of the kernel's memory, and frees it. */
-void blood_extism_block_take(uint64_t block, uint8_t *out, size_t length) {
+void blood_extism_block_read(uint64_t block, uint8_t *out, size_t length) {
   size_t i = 0;
   for (; length - i >= 8; i += 8) {
     uint64_t word = kernel_load_u64(block + i);
     __builtin_memcpy(out + i, &word, 8);
   }
   for (; i < length; i++) out[i] = (uint8_t)kernel_load_u8(block + i);
-  kernel_free(block);
 }
+
+uint64_t blood_extism_block_store(const uint8_t *bytes, size_t length) {
+  return to_kernel(bytes, length);
+}
+
+void blood_extism_block_free(uint64_t block) { kernel_free(block); }
 
 #else
 
@@ -150,8 +154,12 @@ void blood_extism_var_set(const uint8_t *key, size_t key_length,
   (void)key; (void)key_length; (void)value; (void)value_length; no_kernel();
 }
 uint64_t blood_extism_block_length(uint64_t block) { (void)block; no_kernel(); return 0; }
-void blood_extism_block_take(uint64_t block, uint8_t *out, size_t length) {
+void blood_extism_block_read(uint64_t block, uint8_t *out, size_t length) {
   (void)block; (void)out; (void)length; no_kernel();
 }
+uint64_t blood_extism_block_store(const uint8_t *bytes, size_t length) {
+  (void)bytes; (void)length; no_kernel(); return 0;
+}
+void blood_extism_block_free(uint64_t block) { (void)block; no_kernel(); }
 
 #endif
