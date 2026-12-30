@@ -23,6 +23,17 @@ const host = new Host();
 assert.equal(host.call(count, "count", "", {}, {}).output, "1");
 assert.equal(host.call(count, "count", "", {}, {}).output, "2");
 
+// Extism's JavaScript SDK can answer 1 for the length of offset 0, which is not a block.
+class NullPageHost extends Host {
+  imports(config, user) {
+    const imports = super.imports(config, user);
+    const { length } = imports["extism:host/env"];
+    imports["extism:host/env"].length = (offset) => (offset === 0n ? 1n : length(offset));
+    return imports;
+  }
+}
+assert.equal(new NullPageHost().call(count, "count", "", {}, {}).output, "1");
+
 const loud = new Host().call(load("loud"), "loud", "hello", {}, { shout: (text) => text.toUpperCase() });
 assert.equal(loud.output, "HELLO!");
 assert(asks(loud).includes('shout("hello")'));
