@@ -107,6 +107,17 @@ pub fn run_text<E: Show>(body: str -> Result<str, E>) -> i32 needs { Host } {
     }
 }
 
+/// Runs a plug-in function that takes bytes and returns bytes, as [[run_text]] does for text.
+pub fn run_bytes<E: Show>(body: [u8] -> Result<Vec<u8>, E>) -> i32 needs { Host } {
+    match body(Host.input()) {
+        .Ok(output) => {
+            Host.output(output)
+            0
+        }
+        .Err(e) => fail_with("$e")
+    }
+}
+
 /// Runs a plug-in function that takes JSON and returns JSON, as [[run_text]] does for text. Input
 /// that does not decode to `In` is an error, and `body` does not run.
 pub fn run_json<In: std.Json, Out: std.Json, E: Show>(body: In -> Result<Out, E>) -> i32

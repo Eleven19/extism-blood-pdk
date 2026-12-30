@@ -25,3 +25,24 @@ test "get sends a GET request with no headers and no body" {
 test "a body that is not UTF-8 is not text" {
     assert (try HttpResponse { status: 200, body: [255] }.text()).is_err()
 }
+
+@derive(Eq, Show, std.Json)
+struct Note { text: str }
+
+test "JSON requests and answers" {
+    provide { Http.Fake({ move request => HttpResponse {
+        status: 200
+        headers: request.headers
+        body: request.body
+    } }) } {
+        let request = HttpRequest.post_json("https://a.test/", Note { text: "hi" })
+        assert request.method == "POST"
+        let response = Http.send(request)
+        assert response.header("content-type") == Option.Some("application/json")
+        assert response.json<Note>()? == Note { text: "hi" }
+    }
+}
+
+test "a body that is not the expected JSON does not decode" {
+    assert (try HttpResponse { status: 200, body: [123] }.json<Note>()).is_err()
+}

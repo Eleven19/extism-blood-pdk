@@ -4,6 +4,18 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `run_bytes`: run a plug-in function that takes and returns bytes.
+- `Vars.get_json` and `Vars.set_json`: keep a value as JSON between calls.
+- `HttpRequest.post_json` and `HttpResponse.json`: send and read JSON.
+- `store_text` and `take_text`: pass text to host functions of your own.
+
+### Fixed
+
+- The README shows the `ffi` line that `package.blood` must have. Without it, a plug-in did not
+  build. The README also calls its example with the correct input.
+
 ## [0.2.0] - 2026-12-30
 
 This release adds config, variables, HTTP and host functions of your own. It is for Blood 0.0.27.
