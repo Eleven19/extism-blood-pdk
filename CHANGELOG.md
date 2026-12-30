@@ -4,6 +4,11 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- A guide that tells you how to run a plug-in in a browser, with Extism's JavaScript SDK. CI runs its
+  code in the SDK.
+
 ## [0.3.0] - 2026-12-30
 
 This release adds helpers for bytes, JSON and text, and a documentation site. It is for Blood 0.0.27.

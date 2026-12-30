@@ -22,6 +22,8 @@ In the manifest of a host program:
 }
 ```
 
+In a web page, more conditions apply. See [Run in a browser](browser.md#send-http-requests).
+
 ## Send a method, headers and a body
 
 `Http.send` takes an [`HttpRequest`](reference.md#httprequest). Only `url` is necessary:
@@ -59,6 +61,7 @@ plug-in, and then the result is `.None`. To turn them on:
 
 - In the Extism CLI, use `--enable-http-response-headers`.
 - In a `libextism` host, call `extism_plugin_allow_http_response_headers`.
+- In the JavaScript SDK, set `allowHttpResponseHeaders: true`.
 
 ## Test it
 

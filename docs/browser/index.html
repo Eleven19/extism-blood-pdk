@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Greet</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@extism/extism": "https://cdn.jsdelivr.net/npm/@extism/extism@2.0.0-rc13/dist/browser/mod.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <form>
+      <label>Name <input name="name" value="Ada"></label>
+      <button>Greet</button>
+      <output></output>
+    </form>
+    <script type="module">
+      import { greet } from "./greet.js";
+
+      const form = document.querySelector("form");
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const answer = form.querySelector("output");
+        try {
+          answer.textContent = await greet(form.elements.name.value);
+        } catch (error) {
+          answer.textContent = error.message;
+        }
+      });
+    </script>
+  </body>
+</html>

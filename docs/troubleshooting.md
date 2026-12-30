@@ -67,6 +67,25 @@ The plug-in recurses more deeply than its stack or the stack of the host permits
 
 The host possibly does not have WebAssembly SIMD. See [Hosts without SIMD](build.md#hosts-without-simd).
 
+## Errors in a browser
+
+### readFile not supported in this environment
+
+`createPlugin` got a short name. Give it a `URL`. See [Give settings to the plug-in](browser.md#give-settings-to-the-plug-in).
+
+### cannot resolve import "extism:host/user"
+
+The plug-in imports a host function, and the page does not have it. See [Add host functions](browser.md#add-host-functions).
+
+### "allowedHosts" requires "runInWorker: true"
+
+The browser does not have JavaScript Promise Integration. See [Send HTTP requests](browser.md#send-http-requests).
+
+### Failed to fetch, Load failed, or NetworkError
+
+The browser stopped the request, or got no answer. The console of the browser tells the cause, which is frequently CORS.
+See [Send HTTP requests](browser.md#send-http-requests).
+
 ## Errors in tests
 
 ### no Extism kernel in a native build

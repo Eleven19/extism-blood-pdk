@@ -70,6 +70,7 @@ The plug-in needs `Voice`, as it needs `Host`:
 ## Run it
 
 Each Extism host SDK has a way to add functions. Use the module name `extism:host/user`.
+For JavaScript, see [Run in a browser](browser.md#add-host-functions).
 
 The Extism CLI can take the functions from a second module. The C file `scripts/shout.c` makes one, with `shout`:
 
