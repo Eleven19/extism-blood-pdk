@@ -1,11 +1,11 @@
 /// Write Extism plug-ins in Blood.
 ///
-/// Write a plug-in function with [[run_text]] or [[run_json]]. For other data, read the input with
-/// [[Host.input]] and answer with [[Host.output]] or [[fail_with]]. A plug-in function needs only
-/// [[Host]], [[Config]] if it has settings, [[Vars]] if it keeps data between calls, and [[Http]] if
-/// it sends requests. Provide [[Live]] in the exported function. In a native test, provide
-/// [[Host.Capture]], [[Config.Fixed]], [[Vars.Memory]] and [[Http.Fake]]. To call host functions of
-/// your own, use [[store_block]] and [[take_block]].
+/// Write a plug-in function with [[run_text]], [[run_json]] or [[run_bytes]]. To do more yourself,
+/// read the input with [[Host.input]] and answer with [[Host.output]] or [[fail_with]]. A plug-in
+/// function needs only [[Host]], [[Config]] if it has settings, [[Vars]] if it keeps data between
+/// calls, and [[Http]] if it sends requests. Provide [[Live]] in the exported function. In a native
+/// test, provide [[Host.Capture]], [[Config.Fixed]], [[Vars.Memory]] and [[Http.Fake]]. To call host
+/// functions of your own, use [[store_text]], [[take_text]], [[store_block]] and [[take_block]].
 namespace extism_pdk
 
 /// How important a log message is.

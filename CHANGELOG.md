@@ -10,11 +10,13 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `Vars.get_json` and `Vars.set_json`: keep a value as JSON between calls.
 - `HttpRequest.post_json` and `HttpResponse.json`: send and read JSON.
 - `store_text` and `take_text`: pass text to host functions of your own.
+- A documentation site, with guides, an API reference and plug-ins that run in the browser.
 
 ### Fixed
 
 - The README shows the `ffi` line that `package.blood` must have. Without it, a plug-in did not
   build. The README also calls its example with the correct input.
+- The README no longer tells you that Apple's `clang` has no `wasm32` target. New versions have it.
 
 ## [0.2.0] - 2026-12-30
 

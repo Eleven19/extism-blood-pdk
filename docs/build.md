@@ -1,0 +1,96 @@
+# Build and run
+
+A plug-in is a WebAssembly module. Blood compiles it with `clang`, and links it with `wasm-ld`.
+
+## Install LLVM
+
+`clang` and `wasm-ld` must come from the same LLVM version, and `clang` must have the `wasm32` target. Apple's tools do
+not include `wasm-ld`. To see the targets of a `clang`, run `clang --print-targets`.
+
+On macOS, with Homebrew:
+
+```sh
+brew install llvm@22 lld@22
+export BLOOD_CC="$(brew --prefix llvm@22)/bin/clang"
+export BLOOD_WASM_LD="$(brew --prefix lld@22)/bin/wasm-ld"
+```
+
+On Ubuntu 26.04:
+
+```sh
+sudo apt install clang-22 lld-22
+export BLOOD_CC=/usr/bin/clang-22 BLOOD_WASM_LD=/usr/bin/wasm-ld-22
+```
+
+## Build the module
+
+```sh
+blood build greet.greet --target wasm32-unknown-unknown --emit cdylib -o greet.wasm
+```
+
+`greet.greet` is the namespace and the function. `greet.wasm` is ready to use, and needs no other file.
+
+## Call it from the Extism CLI
+
+```sh
+extism call greet.wasm greet --input Ada --log-level info
+```
+
+These options give a plug-in what it asks for:
+
+| Option | What it does |
+| --- | --- |
+| `--config greeting=Hey` | Sets a [config](config.md) value. |
+| `--allow-host example.com` | Lets the plug-in send [HTTP requests](http.md) to this server. |
+| `--enable-http-response-headers` | Lets the plug-in read the headers of an HTTP answer. |
+| `--log-level info` | Shows [log messages](logging.md) of this level and above. |
+| `--loop 3` | Calls the function three times. [Variables](vars.md) stay. |
+| `--link extism:host/user=shout.wasm` | Gives the plug-in [host functions](host-functions.md) from a module. |
+
+On Linux x86-64, use version 1.6.2 of the CLI. The 1.6.3 program
+[crashes at the start](https://github.com/extism/cli/issues/115).
+
+If you set `--memory-max`, also set `--http-response-max`. If you do not, the CLI refuses the answer to each HTTP
+request.
+
+## Call it from your program
+
+The module is an ordinary Extism plug-in. Any [Extism host SDK](https://extism.org/docs/concepts/host-sdk) can load it.
+The tests of this package run it in two hosts: the Extism CLI, which uses wazero, and `libextism`, which uses Wasmtime.
+
+## Hosts without SIMD
+
+The modules use WebAssembly SIMD. For a host that does not have it, build with this variable:
+
+```sh
+BLOOD_CPU=-mno-simd128 blood build greet.greet --target wasm32-unknown-unknown --emit cdylib -o greet.wasm
+```
+
+## Deep recursion
+
+A plug-in that recurses deeply can use all of its stack. The call then stops with a WebAssembly error. There are two
+limits, and it can be necessary to increase both.
+
+### The stack in the module
+
+The default is 1 MiB. To set 8 MiB, add this option to `blood build`:
+
+```sh
+--wasm-stack-size 8388608
+```
+
+### The stack of the host
+
+A host that uses Wasmtime, such as the Extism Rust SDK, has a default limit of 512 KiB. Only the host can change it:
+
+```rust
+let mut config = wasmtime::Config::new();
+config.max_wasm_stack(8 << 20);
+config.async_stack_size(9 << 20); // must not be less than max_wasm_stack
+let plugin = extism::PluginBuilder::new(manifest).with_wasmtime_config(config).build()?;
+```
+
+Use the same `wasmtime` version as the `extism` crate. The thread that calls the plug-in must also have a sufficiently
+large stack.
+
+The Extism CLI does not use Wasmtime. Thus a plug-in can pass there and fail in a Rust host.

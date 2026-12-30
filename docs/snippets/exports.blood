@@ -1,0 +1,11 @@
+/// The functions that the host can call.
+namespace snippets
+
+@export("greet")
+pub fn greet() -> i32 { provide { extism_pdk.Live } { run() } }
+
+@export("receipt")
+pub fn export_receipt() -> i32 { provide { extism_pdk.Live } { run_receipt() } }
+
+@export("reversed")
+pub fn export_reversed() -> i32 { provide { extism_pdk.Live } { run_reversed() } }

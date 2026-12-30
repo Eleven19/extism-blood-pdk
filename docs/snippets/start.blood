@@ -1,0 +1,15 @@
+/// The plug-in of the first guide.
+namespace snippets
+
+@derive(Copy, Show)
+enum Refusal { NoName }
+
+fn greeting(name: str) -> str needs { extism_pdk.Host } fails { Refusal } {
+    if name.is_empty() { fail .NoName }
+    extism_pdk.Host.log(.Info, "greeting $name")
+    "Hello, $name!"
+}
+
+fn run() -> i32 needs { extism_pdk.Host } {
+    extism_pdk.run_text({ name => try greeting(name) })
+}

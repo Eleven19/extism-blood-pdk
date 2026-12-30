@@ -1,0 +1,24 @@
+/// The parts of a page that run a plug-in in the browser. `static/demo.js` is their host.
+namespace site
+
+/// A form that calls the example plug-in `name`, and the calls that it makes to its host.
+pub fn demo(name: str, base: str) -> html.Html {
+    let fields = match name {
+        "greet" => html"""
+            <label>Name <input name="name" value="Ada" autocomplete="off" spellcheck="false"></label>
+            <label>Greeting in the config <input name="greeting" placeholder="none" autocomplete="off"></label>
+            """
+        "loud" => html"""
+            <label>Text <input name="text" value="hello" autocomplete="off" spellcheck="false"></label>
+            """
+        _ => html.Html.empty()
+    }
+    html"""
+    <section class="demo" data-plugin="$name" data-module="$base/plugins/$name.wasm" aria-label="Run the plug-in $name">
+    <form>$fields<button>Call $name</button></form>
+    <div class="sides"><span>Plug-in: $name.wasm</span><span>Host: this page</span></div>
+    <ol class="calls"></ol>
+    <p class="result" role="status">This part needs JavaScript and WebAssembly.</p>
+    </section>
+    """
+}

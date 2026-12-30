@@ -1,0 +1,69 @@
+namespace snippets
+
+test "limits the width and logs a warning" {
+    provide { extism_pdk.Host.Capture("") } {
+        assert resize(5000) == 4096
+        let lines = extism_pdk.Captured.log_lines()
+        assert lines.len() == 2
+        assert lines[1] == extism_pdk.LogLine { level: .Warn, message: "5000 is more than the maximum, 4096" }
+    }
+}
+
+test "uses the greeting from the config" {
+    provide { extism_pdk.Config.Fixed([("greeting", "Good morning")]) } {
+        assert greeting_word() == "Good morning"
+    }
+    provide { extism_pdk.Config.Fixed([]) } {
+        assert greeting_word() == "Hello"
+    }
+}
+
+test "reads a number from the config" {
+    provide { extism_pdk.Config.Fixed([("page_size", "50")]) } { assert page_size()? == 50 }
+    provide { extism_pdk.Config.Fixed([]) } { assert page_size()? == 20 }
+}
+
+test "keeps the stars" {
+    provide { extism_pdk.Vars.Memory } {
+        assert stars()? == "*"
+        assert stars()? == "**"
+    }
+}
+
+test "keeps the best score" {
+    provide { extism_pdk.Vars.Memory } {
+        assert best(Score { name: "Ada", points: 7 })?.name == "Ada"
+        assert best(Score { name: "Bob", points: 5 })?.name == "Ada"
+        assert best(Score { name: "Cy", points: 9 })?.points == 9
+    }
+}
+
+test "reads a page" {
+    provide { extism_pdk.Http.Fake({ move request => extism_pdk.HttpResponse {
+        status: 200
+        body: std.bytes.of_str("the page at ${request.url}")
+    } }) } {
+        assert page("https://a.test/")? == "the page at https://a.test/"
+    }
+}
+
+test "sends the token" {
+    provide {
+        extism_pdk.Config.Fixed([("token", "abc")])
+        extism_pdk.Http.Fake({ move request =>
+            let ok = request.headers[1].1 == "Bearer abc"
+            extism_pdk.HttpResponse { status: if ok { 204 } else { 401 } }
+        })
+    } {
+        assert send_note("Hello") == 204
+    }
+}
+
+test "adds a note" {
+    provide { extism_pdk.Http.Fake({ move _request => extism_pdk.HttpResponse {
+        status: 201
+        body: std.bytes.of_str("{\"id\":7,\"text\":\"tea\"}")
+    } }) } {
+        assert add_note(Draft { text: "tea" })? == Note { id: 7, text: "tea" }
+    }
+}
