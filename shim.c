@@ -41,6 +41,8 @@ void blood_extism_input_read(uint8_t *out, size_t length) {
 /* Copies bytes into a new kernel block and returns its offset. */
 static uint64_t to_kernel(const uint8_t *bytes, size_t length) {
   uint64_t block = kernel_alloc(length);
+  /* Offset 0 is not a block. Stop here, or the copy overwrites kernel memory. */
+  if (block == 0 && length > 0) __builtin_trap();
   size_t i = 0;
   for (; length - i >= 8; i += 8) {
     uint64_t word;
