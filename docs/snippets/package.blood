@@ -1,0 +1,7 @@
+/// The code of the guides, so that the tests compile and run it.
+Package {
+    name: "snippets"
+    caps: []
+    deps: [Dep { name: "extism_pdk", caps: [], allow_ffi: true }]
+    ffi: Ffi { symbols: ["greet", "receipt", "reversed"] }
+}

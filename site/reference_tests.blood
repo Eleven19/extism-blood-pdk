@@ -1,0 +1,8 @@
+namespace site
+
+test "links the names in a comment" {
+    let names = ["Host", "run_text", "Http.get"]
+    assert link_names("See [[run_text]], [[Host.input]] and [[Http.get]].", names)
+        == "See [`run_text`](#run_text), [`Host.input`](#host) and [`Http.get`](#httpget)."
+    assert link_names("No [[Name]].", names) == "No `Name`."
+}

@@ -1,0 +1,15 @@
+namespace snippets
+
+test "greets by name" {
+    provide { extism_pdk.Host.Capture("Ada") } {
+        assert run() == 0
+        assert extism_pdk.Captured.output_text()? == "Hello, Ada!"
+    }
+}
+
+test "refuses an empty name" {
+    provide { extism_pdk.Host.Capture("") } {
+        assert run() == 1
+        assert extism_pdk.Captured.last_error() == Option.Some("Refusal.NoName")
+    }
+}

@@ -1,0 +1,76 @@
+/// Logging, config, variables and HTTP.
+namespace snippets
+
+fn resize(width: u64) -> u64 needs { extism_pdk.Host } {
+    extism_pdk.Host.log(.Debug, "the width is $width")
+    if width > 4096 {
+        extism_pdk.Host.log(.Warn, "$width is more than the maximum, 4096")
+        return 4096
+    }
+    width
+}
+
+fn greeting_word() -> str needs { extism_pdk.Config } {
+    extism_pdk.Config.get("greeting") ?? "Hello"
+}
+
+/// The number of results on a page, from the config, or 20.
+fn page_size() -> u64 needs { extism_pdk.Config } fails { std.Malformed, std.Overflow } {
+    match extism_pdk.Config.get("page_size") {
+        .Some(text) => std.num.parse_u64(text)?
+        .None => 20
+    }
+}
+
+/// Adds a star for each visit.
+fn stars() -> str needs { extism_pdk.Vars } fails { std.Malformed } {
+    let stars = "${extism_pdk.Vars.get_text("stars")? ?? ""}*"
+    extism_pdk.Vars.set_text("stars", stars)
+    stars
+}
+
+@derive(std.Json)
+struct Score { name: str, points: u64 }
+
+/// Keeps the best score, and returns it.
+fn best(score: Score) -> Score needs { extism_pdk.Vars } fails { std.json.Bad } {
+    let best = extism_pdk.Vars.get_json<Score>("best")? ?? score.clone()
+    if score.points > best.points { best = score.clone() }
+    extism_pdk.Vars.set_json("best", best)
+    best
+}
+
+fn page(url: str) -> str needs { extism_pdk.Http } fails { std.Malformed } {
+    extism_pdk.Http.get(url).text()?
+}
+
+/// Sends plain text with a token from the config.
+fn send_note(text: str) -> u16 needs { extism_pdk.Config, extism_pdk.Http } {
+    let token = extism_pdk.Config.get("token") ?? ""
+    let response = extism_pdk.Http.send(extism_pdk.HttpRequest {
+        url: "https://example.com/notes"
+        method: "PUT"
+        headers: [("content-type", "text/plain"), ("authorization", "Bearer $token")]
+        body: std.bytes.of_str(text)
+    })
+    response.status
+}
+
+@derive(std.Json, Eq, Show)
+struct Note { id: u64, text: str }
+
+@derive(std.Json)
+struct Draft { text: str }
+
+@derive(Copy)
+enum NoteError {
+    Status { code: u16 }
+    NotANote
+}
+
+fn add_note(draft: Draft) -> Note needs { extism_pdk.Http } fails { NoteError } {
+    let request = extism_pdk.HttpRequest.post_json("https://example.com/notes", draft)
+    let response = extism_pdk.Http.send(request)
+    if response.status != 201 { fail .Status { code: response.status } }
+    response.json<Note>() catch { std.json.Bad { .. } => fail .NotANote }
+}

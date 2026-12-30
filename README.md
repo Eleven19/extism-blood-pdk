@@ -8,6 +8,13 @@ Write [Extism](https://extism.org) plug-ins in [Blood](https://github.com/anomal
 
 This is a community project. It is not an official Extism or Blood package.
 
+## Documentation
+
+The documentation site has guides, an API reference and plug-ins that run in the browser. It is a Blood
+program, in [`site`](site). To read it on your computer, clone this repository and run
+`scripts/site.sh`, then open <http://localhost:8080>. You need the tools of
+[Build and run a plug-in](#build-and-run-a-plug-in).
+
 ## Example
 
 ```blood
@@ -66,7 +73,7 @@ Then write the plug-in in `lib.blood`. Put `namespace greet` before the code of 
 ## Build and run a plug-in
 
 You need `clang` with the `wasm32` target and `wasm-ld`, both from the same LLVM version. Apple's
-`clang` does not have this target.
+tools do not include `wasm-ld`.
 
 On macOS, with Homebrew:
 
@@ -283,7 +290,26 @@ scripts/acceptance.sh
 [libextism release](https://github.com/extism/extism/releases), it also calls the plug-ins from a
 small C host, which uses Wasmtime. The script needs Python 3, for a local HTTP server.
 
-CI runs the same commands on Linux x86-64 and macOS arm64.
+### The documentation site
+
+The text is in [`docs`](docs), and the program that makes the site is in [`site`](site):
+
+```sh
+scripts/site.sh                    # serves the site on http://localhost:8080
+scripts/site.sh --out build        # writes it as static files
+node scripts/host_test.mjs         # runs the plug-ins in the host of the site
+cd site && blood check && blood lint && blood test
+```
+
+- To add a page, write `docs/NAME.md`, and add it to `sections` in [`site/pages.blood`](site/pages.blood).
+- A code block can take its code from a file, so that the tests compile it. Start the block with
+  ```` ```blood docs/snippets/services.blood#best ````, and leave it empty. After `#` are the names of the
+  functions, types or tests, with a comma between them.
+- The API reference comes from the `///` comments of the package.
+- The build stops if a link goes to a page or a heading that does not exist.
+
+CI runs all these commands on Linux x86-64 and macOS arm64. On `main`, it also puts the site on GitHub
+Pages.
 
 ## License
 

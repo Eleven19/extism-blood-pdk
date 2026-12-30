@@ -1,0 +1,52 @@
+/// Input, output and errors.
+namespace snippets
+
+@derive(std.Json)
+struct Order { item: str, count: u64 }
+
+@derive(Copy, std.Json)
+struct Receipt { total: u64 }
+
+/// Why an order has no receipt.
+enum OrderError {
+    NoItems
+    NotSold { item: str }
+}
+
+impl Show for OrderError {
+    fn show(error: OrderError, mut out: str) {
+        match error {
+            .NoItems => out.push("the order has no items")
+            .NotSold { item } => out.push("we do not sell $item")
+        }
+    }
+}
+
+fn receipt(order: Order) -> Receipt fails { OrderError } {
+    if order.count == 0 { fail .NoItems }
+    if order.item != "tea" { fail .NotSold { item: order.item.clone() } }
+    Receipt { total: order.count * 3 }
+}
+
+fn run_receipt() -> i32 needs { extism_pdk.Host } {
+    extism_pdk.run_json({ order => try receipt(order) })
+}
+
+/// Turns the order of the bytes around.
+fn reversed(bytes: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for i in 0..bytes.len() { out.push(bytes[bytes.len() - 1 - i]) }
+    out
+}
+
+fn run_reversed() -> i32 needs { extism_pdk.Host } {
+    extism_pdk.run_bytes({ bytes => Result<Vec<u8>, str>.Ok(reversed(bytes)) })
+}
+
+/// Answers without a helper.
+fn run_size() -> i32 needs { extism_pdk.Host } {
+    let size = extism_pdk.Host.input().len()
+    if size > 1024 { return extism_pdk.fail_with("$size bytes is too much") }
+    extism_pdk.output_text("$size bytes")
+    0
+}

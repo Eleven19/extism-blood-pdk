@@ -1,0 +1,33 @@
+namespace snippets
+
+test "makes a receipt" {
+    provide { extism_pdk.Host.Capture("{\"item\":\"tea\",\"count\":2}") } {
+        assert run_receipt() == 0
+        assert extism_pdk.Captured.output_text()? == "{\"total\":6}"
+    }
+}
+
+test "explains a refusal" {
+    provide { extism_pdk.Host.Capture("{\"item\":\"cake\",\"count\":1}") } {
+        assert run_receipt() == 1
+        assert extism_pdk.Captured.last_error() == Option.Some("we do not sell cake")
+    }
+    provide { extism_pdk.Host.Capture("{\"item\":\"tea\",\"count\":0}") } {
+        assert run_receipt() == 1
+        assert extism_pdk.Captured.last_error() == Option.Some("the order has no items")
+    }
+}
+
+test "turns bytes around" {
+    provide { extism_pdk.Host.Capture("abc") } {
+        assert run_reversed() == 0
+        assert extism_pdk.Captured.output_text()? == "cba"
+    }
+}
+
+test "tells the size of the input" {
+    provide { extism_pdk.Host.Capture("abc") } {
+        assert run_size() == 0
+        assert extism_pdk.Captured.output_text()? == "3 bytes"
+    }
+}
