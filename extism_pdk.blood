@@ -2,10 +2,10 @@
 ///
 /// Write a plug-in function with [[run_text]] or [[run_json]]. For other data, read the input with
 /// [[Host.input]] and answer with [[Host.output]] or [[fail_with]]. A plug-in function needs only
-/// [[Host]], [[Config]] if it has settings, and [[Vars]] if it keeps data between calls. Provide
-/// [[Live]] in the exported function. In a native test, provide [[Host.Capture]],
-/// [[Config.Fixed]] and [[Vars.Memory]]. To call host functions of your own, use [[store_block]]
-/// and [[take_block]].
+/// [[Host]], [[Config]] if it has settings, [[Vars]] if it keeps data between calls, and [[Http]] if
+/// it sends requests. Provide [[Live]] in the exported function. In a native test, provide
+/// [[Host.Capture]], [[Config.Fixed]], [[Vars.Memory]] and [[Http.Fake]]. To call host functions of
+/// your own, use [[store_block]] and [[take_block]].
 namespace extism_pdk
 
 /// How important a log message is.
@@ -41,6 +41,9 @@ pub extern service Kernel {
     fn config_get(key: [u8]) -> u64 = "blood_extism_config_get"
     fn var_get(key: [u8]) -> u64 = "blood_extism_var_get"
     fn var_set(key: [u8], value: [u8]) = "blood_extism_var_set"
+    fn http_request(head: [u8], body: [u8]) -> u64 = "blood_extism_http_request"
+    fn http_status() -> u32 = "blood_extism_http_status"
+    fn http_headers() -> u64 = "blood_extism_http_headers"
     fn block_length(block: u64) -> u64 = "blood_extism_block_length"
     fn block_read(block: u64, mut out: [u8]) = "blood_extism_block_read"
     fn block_store(bytes: [u8]) -> u64 = "blood_extism_block_store"
@@ -69,7 +72,7 @@ pub layer Host.Extism: Host needs { Kernel } {
 }
 
 /// Everything an exported plug-in function provides.
-pub layer Live = { Kernel, Host.Extism, Config.Extism, Vars.Extism }
+pub layer Live = { Kernel, Host.Extism, Config.Extism, Vars.Extism, Http.Extism }
 
 /// The input as text, or `Malformed` at the first byte that is not UTF-8.
 pub fn input_text() -> str needs { Host } fails { std.Malformed } {

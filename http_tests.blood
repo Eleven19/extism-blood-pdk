@@ -1,0 +1,27 @@
+namespace extism_pdk
+
+test "Http.Fake answers each request" {
+    provide { Http.Fake({ move request => HttpResponse {
+        status: 201
+        headers: [("Content-Type", request.method)]
+        body: request.body
+    } }) } {
+        let response = Http.send(HttpRequest { url: "https://a.test/", method: "POST", body: [104, 105] })
+        assert response.status == 201
+        assert response.header("content-type") == Option.Some("POST")
+        assert response.header("etag").is_none()
+        assert response.text()? == "hi"
+    }
+}
+
+test "get sends a GET request with no headers and no body" {
+    provide { Http.Fake({ move request => HttpResponse {
+        status: if request == (HttpRequest { url: "https://a.test/x" }) { 200 } else { 500 }
+    } }) } {
+        assert Http.get("https://a.test/x") == HttpResponse { status: 200 }
+    }
+}
+
+test "a body that is not UTF-8 is not text" {
+    assert (try HttpResponse { status: 200, body: [255] }.text()).is_err()
+}

@@ -1,0 +1,23 @@
+namespace relay
+
+test "returns the answer of the server" {
+    provide {
+        extism_pdk.Host.Capture("hello")
+        extism_pdk.Config.Fixed([("url", "https://a.test/")])
+        extism_pdk.Http.Fake({ move request => extism_pdk.HttpResponse { status: 200, body: request.body } })
+    } {
+        assert run() == 0
+        assert extism_pdk.Captured.output_text()? == "hello"
+    }
+}
+
+test "reports a status that is not 200" {
+    provide {
+        extism_pdk.Host.Capture("hello")
+        extism_pdk.Config.Fixed([("url", "https://a.test/")])
+        extism_pdk.Http.Fake({ move _request => extism_pdk.HttpResponse { status: 404 } })
+    } {
+        assert run() == 1
+        assert extism_pdk.Captured.last_error() == Option.Some("Problem.Status { code: 404 }")
+    }
+}

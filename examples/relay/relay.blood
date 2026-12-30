@@ -1,0 +1,31 @@
+namespace relay
+
+@derive(Copy, Show)
+enum Problem {
+    NoUrl
+    Status { code: u16 }
+    NotText
+}
+
+/// Sends `text` to the server in the config, and returns the answer.
+fn send(text: str) -> str
+    needs { extism_pdk.Host, extism_pdk.Config, extism_pdk.Http } fails { Problem }
+{
+    let url = extism_pdk.Config.get("url") ?? fail .NoUrl
+    let response = extism_pdk.Http.send(extism_pdk.HttpRequest {
+        url
+        method: "POST"
+        headers: [("content-type", "text/plain")]
+        body: std.bytes.of_str(text)
+    })
+    extism_pdk.Host.log(.Info, "the answer is ${response.header("content-type") ?? "of no known type"}")
+    if response.status != 200 { fail .Status { code: response.status } }
+    response.text() catch { std.Malformed { .. } => fail .NotText }
+}
+
+fn run() -> i32 needs { extism_pdk.Host, extism_pdk.Config, extism_pdk.Http } {
+    extism_pdk.run_text({ text => try send(text) })
+}
+
+@export("relay")
+pub fn relay() -> i32 { provide { extism_pdk.Live } { run() } }
