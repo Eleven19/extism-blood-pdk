@@ -41,19 +41,54 @@ no way to name an import module in Blood 0.0.27, so the C file does it.
 ## Build and run a plug-in
 
 You need `clang` with the `wasm32` target and `wasm-ld`, both from the same LLVM version. Apple's
-`clang` does not have this target. With Homebrew:
+`clang` does not have this target.
+
+On macOS, with Homebrew:
 
 ```sh
 brew install llvm@22 lld@22
 export BLOOD_CC="$(brew --prefix llvm@22)/bin/clang"
 export BLOOD_WASM_LD="$(brew --prefix lld@22)/bin/wasm-ld"
+```
 
+On Ubuntu 26.04:
+
+```sh
+sudo apt install clang-22 lld-22
+export BLOOD_CC=/usr/bin/clang-22 BLOOD_WASM_LD=/usr/bin/wasm-ld-22
+```
+
+Then build the plug-in and call it:
+
+```sh
 blood build greet.greet --target wasm32-unknown-unknown --emit cdylib -o greet.wasm
 extism call greet.wasm greet --input '{"name":"Ada"}' --log-level info
 ```
 
 The modules use WebAssembly SIMD. For a host without SIMD, set `BLOOD_CPU=-mno-simd128` when you
 build.
+
+### Deep recursion
+
+A plug-in that recurses deeply can use all of its stack. The call then fails with a WebAssembly
+error. There are two limits, and you can need to increase both:
+
+- **The stack in the plug-in's memory.** The default is 1 MiB. To set 8 MiB, add
+  `--wasm-stack-size 8388608` to `blood build`.
+- **The stack of the host.** A host that uses Wasmtime, such as the Extism Rust SDK, has a
+  default limit of 512 KiB. Only the host can change it:
+
+  ```rust
+  let mut config = wasmtime::Config::new();
+  config.max_wasm_stack(8 << 20);
+  config.async_stack_size(9 << 20); // must not be less than max_wasm_stack
+  let plugin = extism::PluginBuilder::new(manifest).with_wasmtime_config(config).build()?;
+  ```
+
+  Use the same `wasmtime` version as the `extism` crate. The thread that calls the plug-in must
+  also have a sufficiently large stack.
+
+The Extism CLI does not use Wasmtime, so a plug-in can pass there and fail in a Rust host.
 
 ## Test a plug-in
 
@@ -81,7 +116,14 @@ test "greets by name" {
 
 ```sh
 blood check && blood lint && blood test
+scripts/acceptance.sh
 ```
+
+`acceptance.sh` builds the example plug-in and calls it in the Extism CLI. If you set `LIBEXTISM` to
+a directory with an unpacked [libextism release](https://github.com/extism/extism/releases), it also
+calls the plug-in from a small C host, which uses Wasmtime.
+
+CI runs the same commands on Linux x86-64 and macOS arm64.
 
 ## License
 
