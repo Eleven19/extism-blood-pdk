@@ -1,7 +1,7 @@
 /// Extism plug-in development kit for Blood.
 Package {
     name: "extism_pdk"
-    version: "0.2.0"
+    version: "0.3.0"
     src: "."
     caps: []
     ffi: Ffi {

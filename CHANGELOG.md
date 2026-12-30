@@ -4,6 +4,11 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
+This release adds helpers for bytes, JSON and text, and a documentation site. It is for Blood 0.0.27.
+A plug-in for 0.2.0 builds without changes.
+
 ### Added
 
 - `run_bytes`: run a plug-in function that takes and returns bytes.
@@ -59,6 +64,7 @@ The first release. It is for Blood 0.0.27.
 - A plug-in now stops when the host cannot allocate memory. Before, it copied its data to
   offset 0 of the host's memory.
 
-[Unreleased]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Eleven19/extism-blood-pdk/releases/tag/v0.1.0
