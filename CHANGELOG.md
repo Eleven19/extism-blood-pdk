@@ -8,6 +8,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `run_text` and `run_json`: run a plug-in function that takes and returns text or JSON, and
   report its failure to the host.
+- `Config`: the settings that the host gives to a plug-in, with `Config.Fixed` for native tests.
 
 ### Changed
 

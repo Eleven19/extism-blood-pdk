@@ -9,13 +9,16 @@ struct Reply { greeting: str }
 @derive(Copy, Show)
 enum Refusal { NoName }
 
-fn greeting(request: Request) -> Reply needs { extism_pdk.Host } fails { Refusal } {
+fn greeting(request: Request) -> Reply
+    needs { extism_pdk.Host, extism_pdk.Config } fails { Refusal }
+{
     if request.name.is_empty() { fail .NoName }
     extism_pdk.Host.log(.Info, "greeting ${request.name}")
-    Reply { greeting: "Hello, ${request.name}!" }
+    let word = extism_pdk.Config.get("greeting") ?? "Hello"
+    Reply { greeting: "$word, ${request.name}!" }
 }
 
-fn run() -> i32 needs { extism_pdk.Host } {
+fn run() -> i32 needs { extism_pdk.Host, extism_pdk.Config } {
     extism_pdk.run_json({ request => try greeting(request) })
 }
 

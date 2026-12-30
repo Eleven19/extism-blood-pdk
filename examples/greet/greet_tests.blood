@@ -1,7 +1,7 @@
 namespace greet
 
 test "greets by name" {
-    provide { extism_pdk.Host.Capture("{\"name\":\"Ada\"}") } {
+    provide { extism_pdk.Host.Capture("{\"name\":\"Ada\"}"), extism_pdk.Config.Fixed([]) } {
         assert run() == 0
         assert extism_pdk.Captured.output_text()? == "{\"greeting\":\"Hello, Ada!\"}"
         assert extism_pdk.Captured.log_lines().len() == 1
@@ -9,15 +9,23 @@ test "greets by name" {
 }
 
 test "reports input that is not a request" {
-    provide { extism_pdk.Host.Capture("{}") } {
+    provide { extism_pdk.Host.Capture("{}"), extism_pdk.Config.Fixed([]) } {
         assert run() == 1
         assert extism_pdk.Captured.last_error().is_some()
     }
 }
 
 test "refuses an empty name" {
-    provide { extism_pdk.Host.Capture("{\"name\":\"\"}") } {
+    provide { extism_pdk.Host.Capture("{\"name\":\"\"}"), extism_pdk.Config.Fixed([]) } {
         assert run() == 1
         assert extism_pdk.Captured.last_error() == Option.Some("Refusal.NoName")
+    }
+}
+
+test "uses the greeting from the config" {
+    let config = [("greeting", "Good morning")]
+    provide { extism_pdk.Host.Capture("{\"name\":\"Ada\"}"), extism_pdk.Config.Fixed(config) } {
+        assert run() == 0
+        assert extism_pdk.Captured.output_text()? == "{\"greeting\":\"Good morning, Ada!\"}"
     }
 }

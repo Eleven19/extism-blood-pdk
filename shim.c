@@ -19,8 +19,13 @@ KERNEL("input_load_u64") uint64_t kernel_input_load_u64(uint64_t offset);
 KERNEL("alloc") uint64_t kernel_alloc(uint64_t length);
 KERNEL("store_u8") void kernel_store_u8(uint64_t offset, uint32_t byte);
 KERNEL("store_u64") void kernel_store_u64(uint64_t offset, uint64_t word);
+KERNEL("load_u8") uint32_t kernel_load_u8(uint64_t offset);
+KERNEL("load_u64") uint64_t kernel_load_u64(uint64_t offset);
+KERNEL("length") uint64_t kernel_length(uint64_t offset);
+KERNEL("free") void kernel_free(uint64_t offset);
 KERNEL("output_set") void kernel_output_set(uint64_t offset, uint64_t length);
 KERNEL("error_set") void kernel_error_set(uint64_t offset);
+KERNEL("config_get") uint64_t kernel_config_get(uint64_t key);
 KERNEL("get_log_level") int32_t kernel_get_log_level(void);
 KERNEL("log_trace") void kernel_log_trace(uint64_t offset);
 KERNEL("log_debug") void kernel_log_debug(uint64_t offset);
@@ -80,6 +85,25 @@ void blood_extism_log(uint32_t level, const uint8_t *bytes, size_t length) {
   }
 }
 
+/* The host frees the key. The plug-in must free the block that it returns. */
+uint64_t blood_extism_config_get(const uint8_t *key, size_t length) {
+  return kernel_config_get(to_kernel(key, length));
+}
+
+/* Offset 0 is not a block, and has the length 0. */
+uint64_t blood_extism_block_length(uint64_t block) { return kernel_length(block); }
+
+/* Copies a block out of the kernel's memory, and frees it. */
+void blood_extism_block_take(uint64_t block, uint8_t *out, size_t length) {
+  size_t i = 0;
+  for (; length - i >= 8; i += 8) {
+    uint64_t word = kernel_load_u64(block + i);
+    __builtin_memcpy(out + i, &word, 8);
+  }
+  for (; i < length; i++) out[i] = (uint8_t)kernel_load_u8(block + i);
+  kernel_free(block);
+}
+
 #else
 
 /*
@@ -101,6 +125,13 @@ void blood_extism_output(const uint8_t *bytes, size_t length) { (void)bytes; (vo
 void blood_extism_error(const uint8_t *bytes, size_t length) { (void)bytes; (void)length; no_kernel(); }
 void blood_extism_log(uint32_t level, const uint8_t *bytes, size_t length) {
   (void)level; (void)bytes; (void)length; no_kernel();
+}
+uint64_t blood_extism_config_get(const uint8_t *key, size_t length) {
+  (void)key; (void)length; no_kernel(); return 0;
+}
+uint64_t blood_extism_block_length(uint64_t block) { (void)block; no_kernel(); return 0; }
+void blood_extism_block_take(uint64_t block, uint8_t *out, size_t length) {
+  (void)block; (void)out; (void)length; no_kernel();
 }
 
 #endif

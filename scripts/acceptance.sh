@@ -17,17 +17,17 @@ fail() {
   exit 1
 }
 
-# Calls greet in the CLI with the input $1. Keeps the exit status in $status.
+# Calls greet in the CLI with the input $1 and more options. Keeps the exit status in $status.
 call_cli() {
   status=0
-  "$extism" call "$work/greet.wasm" greet --input "$1" --log-level info \
+  "$extism" call "$work/greet.wasm" greet --input "$1" --log-level info "${@:2}" \
     >"$work/out" 2>"$work/err" || status=$?
 }
 
-# Calls greet two times in host.c with the input $1.
+# Calls greet two times in host.c with the input $1, and the config $2 if there is one.
 call_host() {
   LD_LIBRARY_PATH="$libextism" DYLD_LIBRARY_PATH="$libextism" \
-    "$work/host" "$work/greet.wasm" greet "$1" >"$work/out" 2>"$work/err" ||
+    "$work/host" "$work/greet.wasm" greet "$@" >"$work/out" 2>"$work/err" ||
     fail "host.c did not run the plug-in"
 }
 
@@ -52,6 +52,9 @@ for mode in simd no-simd; do
   [ "$(cat "$work/out")" = '{"greeting":"Hello, Ada!"}' ] || fail "the output is wrong"
   grep -q 'greeting Ada' "$work/err" || fail "the log message is missing"
 
+  call_cli '{"name":"Ada"}' --config 'greeting=Good morning'
+  [ "$(cat "$work/out")" = '{"greeting":"Good morning, Ada!"}' ] || fail "the config is not used"
+
   call_cli '{}'
   [ "$status" -ne 0 ] || fail "input that is not a request did not fail"
   grep -q 'the input is not valid' "$work/err" || fail "the error message is missing"
@@ -61,6 +64,9 @@ for mode in simd no-simd; do
   call_host '{"name":"Ada"}'
   [ "$(grep -cxF 'ok {"greeting":"Hello, Ada!"}' "$work/out")" -eq 2 ] ||
     fail "the output in host.c is wrong"
+  call_host '{"name":"Ada"}' '{"greeting":"Good morning"}'
+  [ "$(grep -cxF 'ok {"greeting":"Good morning, Ada!"}' "$work/out")" -eq 2 ] ||
+    fail "the config in host.c is not used"
   call_host '{}'
   [ "$(grep -c '^error the input is not valid' "$work/out")" -eq 2 ] ||
     fail "the error in host.c is wrong"
