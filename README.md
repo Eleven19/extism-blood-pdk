@@ -113,6 +113,21 @@ test "greets by name" {
 }
 ```
 
+## Read the config
+
+`Config` gives the settings that the host passes to the plug-in:
+
+```blood
+fn greeting(name: str) -> str needs { extism_pdk.Config } {
+    let word = extism_pdk.Config.get("greeting") ?? "Hello"
+    "$word, $name!"
+}
+```
+
+`Live` provides it in a plug-in. In a native test, provide
+`extism_pdk.Config.Fixed([("greeting", "Good morning")])`. Extism does not tell a plug-in that a
+value is empty, so `get` returns `.None` for an empty value.
+
 ## What it supports
 
 | Extism feature | Supported |
@@ -120,7 +135,8 @@ test "greets by name" {
 | Input, output and errors | Yes |
 | Functions with text or JSON input and output | Yes |
 | Logging | Yes |
-| Config, variables and HTTP | Not yet |
+| Config | Yes |
+| Variables and HTTP | Not yet |
 | Host functions of your own | Not yet |
 
 ## Develop

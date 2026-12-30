@@ -1,0 +1,30 @@
+/// The settings that the host gives to a plug-in.
+namespace extism_pdk
+
+/// The config of the plug-in. The host sets it, and it does not change during a call.
+pub service Config {
+    /// The value of `key`, or `.None` if there is no value. Extism does not tell a plug-in that a
+    /// value is empty, so an empty value is also `.None`.
+    fn get(key: str) -> Option<str>;
+}
+
+/// The config that the Extism host gives.
+pub layer Config.Extism: Config needs { Kernel } {
+    fn get(key: str) -> Option<str> {
+        if key.is_empty() { return .None }
+        match take_block(Kernel.config_get(std.bytes.of_str(key))) {
+            .Some(bytes) => .Some(std.text.from_utf8_lossy(bytes))
+            .None => .None
+        }
+    }
+}
+
+/// A config with these values, for native tests.
+pub layer Config.Fixed(values: [(str, str)]): Config {
+    fn get(key: str) -> Option<str> {
+        for (name, value) in values {
+            if name == key && !value.is_empty() { return .Some(value.clone()) }
+        }
+        .None
+    }
+}

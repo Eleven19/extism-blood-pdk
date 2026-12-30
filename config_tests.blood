@@ -1,0 +1,23 @@
+namespace extism_pdk
+
+test "Config.Fixed returns the value of a key" {
+    provide { Config.Fixed([("language", "français"), ("greeting", "Bonjour")]) } {
+        assert Config.get("greeting") == Option.Some("Bonjour")
+        assert Config.get("language") == Option.Some("français")
+    }
+}
+
+test "a key without a value, or with an empty value, gives none" {
+    provide { Config.Fixed([("empty", "")]) } {
+        assert Config.get("missing").is_none()
+        assert Config.get("empty").is_none()
+        assert Config.get("").is_none()
+    }
+}
+
+test "the body of run_text can read the config" {
+    provide { Host.Capture("Ada"), Config.Fixed([("greeting", "Bonjour")]) } {
+        assert run_text({ name => Result<str, str>.Ok("${Config.get("greeting") ?? "Hello"}, $name!") }) == 0
+        assert Captured.output_text()? == "Bonjour, Ada!"
+    }
+}
