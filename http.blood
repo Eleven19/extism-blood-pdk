@@ -64,6 +64,16 @@ pub layer Http.Fake(answer: fn(move HttpRequest) -> HttpResponse): Http {
     fn send(request: HttpRequest) -> HttpResponse { answer(request.clone()) }
 }
 
+/// A POST request with `value` as its JSON body.
+pub fn HttpRequest.post_json<T: std.Json>(url: str, value: T) -> HttpRequest {
+    HttpRequest {
+        url: url.clone()
+        method: "POST"
+        headers: [("content-type", "application/json")]
+        body: std.bytes.of_str(std.json.encode(value))
+    }
+}
+
 /// Sends a GET request to `url`, as [[Http.send]] does.
 pub fn Http.get(url: str) -> HttpResponse needs { Http } {
     Http.send(HttpRequest { url: url.clone() })
@@ -81,4 +91,9 @@ pub fn HttpResponse.header(response: HttpResponse, name: str) -> Option<str> {
 /// The body as text, or `Malformed` at the first byte that is not UTF-8.
 pub fn HttpResponse.text(response: HttpResponse) -> str fails { std.Malformed } {
     std.text.from_utf8(response.body)?
+}
+
+/// The body, decoded from JSON, or `Bad` if it does not decode to `T`.
+pub fn HttpResponse.json<T: std.Json>(response: HttpResponse) -> T fails { std.json.Bad } {
+    std.json.decode_bytes<T>(response.body)?
 }

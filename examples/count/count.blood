@@ -1,17 +1,14 @@
 namespace count
 
 /// The number of calls so far. The first call gives 1.
-fn next() -> u64 needs { extism_pdk.Vars } fails { std.Malformed, std.json.Bad } {
-    let calls = match extism_pdk.Vars.get_text("calls")? {
-        .Some(text) => std.json.decode<u64>(text)? + 1
-        .None => 1
-    }
-    extism_pdk.Vars.set_text("calls", "$calls")
+fn next() -> u64 needs { extism_pdk.Vars } fails { std.json.Bad } {
+    let calls = (extism_pdk.Vars.get_json<u64>("calls")? ?? 0) + 1
+    extism_pdk.Vars.set_json("calls", calls)
     calls
 }
 
 fn run() -> i32 needs { extism_pdk.Host, extism_pdk.Vars } {
-    let calls = next() catch { std.Malformed { .. } | std.json.Bad { .. } => {
+    let calls = next() catch { std.json.Bad { .. } => {
         return extism_pdk.fail_with("the count is not a number")
     } }
     extism_pdk.output_text("$calls")

@@ -31,19 +31,37 @@ pub fn greet() -> i32 { provide { extism_pdk.Live } { run() } }
 `run_text` reads the input, writes the output and returns the exit code. If `greeting` fails, the
 host gets the failure as the error message: here, `Refusal.NoName`. To write your own message,
 implement `std.Show` for the error type. `run_json` does the same for types that derive
-`std.Json`.
+`std.Json`, and `run_bytes` for binary data.
 
 [`examples/greet`](examples/greet) is a complete plug-in with JSON input and output, and tests.
 
-## Add the package
+## Start a plug-in
+
+Make a library package, and add this package to it:
 
 ```sh
+blood new greet --lib
+cd greet
 blood pkg add github:Eleven19/extism-blood-pdk@v0.2.0 --name extism_pdk --allow-ffi
 ```
 
 `--allow-ffi` is necessary because the package contains a small C file, [`shim.c`](shim.c).
 Extism requires that a plug-in import its functions from the module `extism:host/env`. We found
 no way to name an import module in Blood 0.0.27, so the C file does it.
+
+Blood also needs the names of the functions that the plug-in exports. Add the `ffi` line to
+`package.blood`:
+
+```blood
+Package {
+    name: "greet"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["greet"] }
+    deps: [Dep { name: "extism_pdk", source: .Git { url: "https://github.com/Eleven19/extism-blood-pdk.git", tag: "v0.2.0" }, allow_ffi: true }]
+}
+```
+
+Then write the plug-in in `lib.blood`. Put `namespace greet` before the code of the example above.
 
 ## Build and run a plug-in
 
@@ -69,7 +87,7 @@ Then build the plug-in and call it:
 
 ```sh
 blood build greet.greet --target wasm32-unknown-unknown --emit cdylib -o greet.wasm
-extism call greet.wasm greet --input '{"name":"Ada"}' --log-level info
+extism call greet.wasm greet --input Ada --log-level info
 ```
 
 On Linux x86-64, use Extism CLI 1.6.2. The 1.6.3 binary
@@ -140,7 +158,8 @@ fn visits() -> str needs { extism_pdk.Vars } fails { std.Malformed } {
 }
 ```
 
-`get` and `set` do the same for bytes, and `remove` removes a variable. `Live` provides `Vars` in a
+`get_json` and `set_json` do the same for numbers and for types that derive `std.Json`, and `get`
+and `set` for bytes. `remove` removes a variable. `Live` provides `Vars` in a
 plug-in. In a native test, provide `extism_pdk.Vars.Memory`.
 
 - Extism cannot keep an empty value. If you set one, it removes the variable.
@@ -169,6 +188,14 @@ let response = extism_pdk.Http.send(extism_pdk.HttpRequest {
     headers: [("content-type", "text/plain")]
     body: std.bytes.of_str("Hello")
 })
+```
+
+For JSON, `HttpRequest.post_json` makes the request, and `response.json` decodes the answer into a
+type that derives `std.Json`:
+
+```blood
+let response = extism_pdk.Http.send(extism_pdk.HttpRequest.post_json("https://example.com/notes", note))
+let saved = response.json<Note>()?
 ```
 
 `Live` provides `Http` in a plug-in. In a native test, provide `Http.Fake`, which gives each
@@ -216,17 +243,16 @@ extern service Imports {
 
 layer Voice.Extism: Voice needs { Imports, extism_pdk.Kernel } {
     fn shout(text: str) -> str {
-        let block = extism_pdk.store_block(std.bytes.of_str(text))
-        let reply = extism_pdk.take_block(Imports.shout(block)) ?? Vec.new<u8>()
-        extism_pdk.free_block(block)
-        std.text.from_utf8_lossy(reply)
+        let block = extism_pdk.store_text(text)
+        defer extism_pdk.free_block(block)
+        extism_pdk.take_text(Imports.shout(block))
     }
 }
 ```
 
-Extism passes text and bytes as the offset of a block in the host's memory. `store_block` makes a
-block, `take_block` reads and frees the block that the host returns, and `free_block` frees your
-own block.
+Extism passes text and bytes as the offset of a block in the host's memory. `store_text` makes a
+block, `take_text` reads and frees the block that the host returns, and `free_block` frees your own
+block. For bytes, use `store_block` and `take_block`.
 
 `Voice` is a service of the plug-in, so a native test can provide a different layer for it.
 [`examples/loud`](examples/loud) is the complete plug-in, with a test. To give it `shout` in the

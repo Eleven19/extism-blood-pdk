@@ -103,3 +103,17 @@ test "run_json reports input that it cannot decode, and does not call the body" 
         assert (Captured.last_error() ?? "").starts_with("the input is not valid: field `name`")
     }
 }
+
+test "run_bytes answers with the bytes that the body returns" {
+    provide { Host.Capture("ab") } {
+        assert run_bytes({ bytes => Result<Vec<u8>, str>.Ok([bytes[1], bytes[0]]) }) == 0
+        assert Captured.output_text()? == "ba"
+    }
+}
+
+test "run_bytes reports the failure of the body" {
+    provide { Host.Capture("ab") } {
+        assert run_bytes({ _bytes => Result<Vec<u8>, str>.Err("no image") }) == 1
+        assert Captured.last_error() == Option.Some("no image")
+    }
+}

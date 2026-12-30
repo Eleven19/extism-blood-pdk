@@ -33,3 +33,16 @@ test "text variables" {
         assert (try Vars.get_text("name")).is_err()
     }
 }
+
+@derive(Eq, Show, std.Json)
+struct Visit { page: str, times: u64 }
+
+test "JSON variables" {
+    provide { Vars.Memory } {
+        assert Vars.get_json<Visit>("visit")?.is_none()
+        Vars.set_json("visit", Visit { page: "/", times: 2 })
+        assert Vars.get_json<Visit>("visit")? == Option.Some(Visit { page: "/", times: 2 })
+        Vars.set_text("visit", "[]")
+        assert (try Vars.get_json<Visit>("visit")).is_err()
+    }
+}

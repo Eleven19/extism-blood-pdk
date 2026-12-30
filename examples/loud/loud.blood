@@ -13,10 +13,9 @@ extern service Imports {
 
 layer Voice.Extism: Voice needs { Imports, extism_pdk.Kernel } {
     fn shout(text: str) -> str {
-        let block = extism_pdk.store_block(std.bytes.of_str(text))
-        let reply = extism_pdk.take_block(Imports.shout(block)) ?? Vec.new<u8>()
-        extism_pdk.free_block(block)
-        std.text.from_utf8_lossy(reply)
+        let block = extism_pdk.store_text(text)
+        defer extism_pdk.free_block(block)
+        extism_pdk.take_text(Imports.shout(block))
     }
 }
 

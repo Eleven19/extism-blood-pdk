@@ -52,3 +52,16 @@ pub fn Vars.get_text(key: str) -> Option<str> needs { Vars } fails { std.Malform
 
 /// Sets the value of `key` to `text`. Empty text removes the variable, as in [[Vars.set]].
 pub fn Vars.set_text(key: str, text: str) needs { Vars } { Vars.set(key, std.bytes.of_str(text)) }
+
+/// The value of `key`, decoded from JSON, or `Bad` if it does not decode to `T`.
+pub fn Vars.get_json<T: std.Json>(key: str) -> Option<T> needs { Vars } fails { std.json.Bad } {
+    match Vars.get(key) {
+        .Some(bytes) => .Some(std.json.decode_bytes<T>(bytes)?)
+        .None => .None
+    }
+}
+
+/// Sets the value of `key` to `value` as JSON.
+pub fn Vars.set_json<T: std.Json>(key: str, value: T) needs { Vars } {
+    Vars.set_text(key, std.json.encode(value))
+}
