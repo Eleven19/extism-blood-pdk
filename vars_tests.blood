@@ -1,0 +1,35 @@
+namespace extism_pdk
+
+test "Vars.Memory keeps the last value of a key" {
+    provide { Vars.Memory } {
+        assert Vars.get("k").is_none()
+        Vars.set("k", [1, 0, 255])
+        Vars.set("other", [9])
+        assert Vars.get("k") == Option.Some([1, 0, 255])
+        Vars.set("k", [2])
+        assert Vars.get("k") == Option.Some([2])
+        assert Vars.get("other") == Option.Some([9])
+    }
+}
+
+test "remove, and an empty value, remove the variable" {
+    provide { Vars.Memory } {
+        Vars.set("a", [1])
+        Vars.set("b", [1])
+        Vars.remove("a")
+        Vars.set("b", [])
+        Vars.remove("missing")
+        assert Vars.get("a").is_none()
+        assert Vars.get("b").is_none()
+    }
+}
+
+test "text variables" {
+    provide { Vars.Memory } {
+        assert Vars.get_text("name")?.is_none()
+        Vars.set_text("name", "Zoë")
+        assert Vars.get_text("name")? == Option.Some("Zoë")
+        Vars.set("name", [255])
+        assert (try Vars.get_text("name")).is_err()
+    }
+}

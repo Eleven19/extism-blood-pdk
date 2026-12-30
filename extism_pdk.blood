@@ -2,8 +2,9 @@
 ///
 /// Write a plug-in function with [[run_text]] or [[run_json]]. For other data, read the input with
 /// [[Host.input]] and answer with [[Host.output]] or [[fail_with]]. A plug-in function needs only
-/// [[Host]], and [[Config]] if it has settings: provide [[Live]] in the exported function, and
-/// [[Host.Capture]] and [[Config.Fixed]] in a native test.
+/// [[Host]], [[Config]] if it has settings, and [[Vars]] if it keeps data between calls. Provide
+/// [[Live]] in the exported function. In a native test, provide [[Host.Capture]],
+/// [[Config.Fixed]] and [[Vars.Memory]].
 namespace extism_pdk
 
 /// How important a log message is.
@@ -37,6 +38,8 @@ pub extern service Kernel {
     fn error(bytes: [u8]) = "blood_extism_error"
     fn log(level: u32, bytes: [u8]) = "blood_extism_log"
     fn config_get(key: [u8]) -> u64 = "blood_extism_config_get"
+    fn var_get(key: [u8]) -> u64 = "blood_extism_var_get"
+    fn var_set(key: [u8], value: [u8]) = "blood_extism_var_set"
     fn block_length(block: u64) -> u64 = "blood_extism_block_length"
     fn block_take(block: u64, mut out: [u8]) = "blood_extism_block_take"
 }
@@ -72,7 +75,7 @@ pub layer Host.Extism: Host needs { Kernel } {
 }
 
 /// Everything an exported plug-in function provides.
-pub layer Live = { Kernel, Host.Extism, Config.Extism }
+pub layer Live = { Kernel, Host.Extism, Config.Extism, Vars.Extism }
 
 /// The input as text, or `Malformed` at the first byte that is not UTF-8.
 pub fn input_text() -> str needs { Host } fails { std.Malformed } {

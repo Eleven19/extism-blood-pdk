@@ -128,6 +128,28 @@ fn greeting(name: str) -> str needs { extism_pdk.Config } {
 `extism_pdk.Config.Fixed([("greeting", "Good morning")])`. Extism does not tell a plug-in that a
 value is empty, so `get` returns `.None` for an empty value.
 
+## Keep data between calls
+
+`Vars` keeps data until the host unloads the plug-in:
+
+```blood
+fn visits() -> str needs { extism_pdk.Vars } fails { std.Malformed } {
+    let visits = "${extism_pdk.Vars.get_text("visits")? ?? ""}*"
+    extism_pdk.Vars.set_text("visits", visits)
+    visits
+}
+```
+
+`get` and `set` do the same for bytes, and `remove` removes a variable. `Live` provides `Vars` in a
+plug-in. In a native test, provide `extism_pdk.Vars.Memory`.
+
+- Extism cannot keep an empty value. If you set one, it removes the variable.
+- The host limits the size of all variables, to 1 MiB by default. A host can also turn variables
+  off. If a value does not fit, or variables are off, `set` stops the call, and the plug-in cannot
+  handle that error.
+
+[`examples/count`](examples/count) is a complete plug-in that counts its calls.
+
 ## What it supports
 
 | Extism feature | Supported |
@@ -136,7 +158,8 @@ value is empty, so `get` returns `.None` for an empty value.
 | Functions with text or JSON input and output | Yes |
 | Logging | Yes |
 | Config | Yes |
-| Variables and HTTP | Not yet |
+| Variables | Yes |
+| HTTP | Not yet |
 | Host functions of your own | Not yet |
 
 ## Develop
@@ -146,9 +169,9 @@ blood check && blood lint && blood test
 scripts/acceptance.sh
 ```
 
-`acceptance.sh` builds the example plug-in and calls it in the Extism CLI. If you set `LIBEXTISM` to
+`acceptance.sh` builds the example plug-ins and calls them in the Extism CLI. If you set `LIBEXTISM` to
 a directory with an unpacked [libextism release](https://github.com/extism/extism/releases), it also
-calls the plug-in from a small C host, which uses Wasmtime.
+calls the plug-ins from a small C host, which uses Wasmtime.
 
 CI runs the same commands on Linux x86-64 and macOS arm64.
 

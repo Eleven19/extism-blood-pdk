@@ -1,0 +1,18 @@
+namespace count
+
+test "counts the calls" {
+    provide { extism_pdk.Host.Capture(""), extism_pdk.Vars.Memory } {
+        assert run() == 0
+        assert extism_pdk.Captured.output_text()? == "1"
+        assert run() == 0
+        assert extism_pdk.Captured.output_text()? == "2"
+    }
+}
+
+test "reports a count that is not a number" {
+    provide { extism_pdk.Host.Capture(""), extism_pdk.Vars.Memory } {
+        extism_pdk.Vars.set_text("calls", "many")
+        assert run() == 1
+        assert extism_pdk.Captured.last_error() == Option.Some("the count is not a number")
+    }
+}

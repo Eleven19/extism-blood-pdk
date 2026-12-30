@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the example plug-in with and without SIMD, and calls it in two Extism hosts:
+# Builds the example plug-ins with and without SIMD, and calls them in two Extism hosts:
 #   - the Extism CLI, which uses wazero. Set EXTISM if it is not on PATH.
 #   - host.c over libextism, which uses Wasmtime. Set LIBEXTISM to the directory that has
 #     extism.h and the library. Without it, this host is skipped, but not in CI.
@@ -17,17 +17,24 @@ fail() {
   exit 1
 }
 
-# Calls greet in the CLI with the input $1 and more options. Keeps the exit status in $status.
+# Builds the example $1.
+build() {
+  BLOOD_CPU=$flags blood build "$1.$1" --target wasm32-unknown-unknown --emit cdylib \
+    -o "$work/$1.wasm"
+}
+
+# Calls the example $1 in the CLI with the input $2 and more options. Keeps the exit status in
+# $status.
 call_cli() {
   status=0
-  "$extism" call "$work/greet.wasm" greet --input "$1" --log-level info "${@:2}" \
+  "$extism" call "$work/$1.wasm" "$1" --input "$2" --log-level info "${@:3}" \
     >"$work/out" 2>"$work/err" || status=$?
 }
 
-# Calls greet two times in host.c with the input $1, and the config $2 if there is one.
+# Calls the example $1 two times in host.c with the input $2, and the config $3 if there is one.
 call_host() {
   LD_LIBRARY_PATH="$libextism" DYLD_LIBRARY_PATH="$libextism" \
-    "$work/host" "$work/greet.wasm" greet "$@" >"$work/out" 2>"$work/err" ||
+    "$work/host" "$work/$1.wasm" "$@" >"$work/out" 2>"$work/err" ||
     fail "host.c did not run the plug-in"
 }
 
@@ -44,31 +51,38 @@ fi
 for mode in simd no-simd; do
   flags=
   if [ "$mode" = no-simd ]; then flags=-mno-simd128; fi
-  BLOOD_CPU=$flags blood build greet.greet --target wasm32-unknown-unknown --emit cdylib \
-    -o "$work/greet.wasm"
+  build greet
+  build count
 
-  call_cli '{"name":"Ada"}'
+  call_cli greet '{"name":"Ada"}'
   [ "$status" -eq 0 ] || fail "the call returned $status"
   [ "$(cat "$work/out")" = '{"greeting":"Hello, Ada!"}' ] || fail "the output is wrong"
   grep -q 'greeting Ada' "$work/err" || fail "the log message is missing"
 
-  call_cli '{"name":"Ada"}' --config 'greeting=Good morning'
+  call_cli greet '{"name":"Ada"}' --config 'greeting=Good morning'
   [ "$(cat "$work/out")" = '{"greeting":"Good morning, Ada!"}' ] || fail "the config is not used"
 
-  call_cli '{}'
+  call_cli greet '{}'
   [ "$status" -ne 0 ] || fail "input that is not a request did not fail"
   grep -q 'the input is not valid' "$work/err" || fail "the error message is missing"
+
+  # Variables keep their values between the calls.
+  call_cli count '' --loop 3
+  [ "$(tr -s '\n' ' ' <"$work/out")" = '1 2 3 ' ] || fail "the variables are not kept"
   echo "ok: $mode, Extism CLI"
 
   [ -n "$libextism" ] || continue
-  call_host '{"name":"Ada"}'
+  call_host greet '{"name":"Ada"}'
   [ "$(grep -cxF 'ok {"greeting":"Hello, Ada!"}' "$work/out")" -eq 2 ] ||
     fail "the output in host.c is wrong"
-  call_host '{"name":"Ada"}' '{"greeting":"Good morning"}'
+  call_host greet '{"name":"Ada"}' '{"greeting":"Good morning"}'
   [ "$(grep -cxF 'ok {"greeting":"Good morning, Ada!"}' "$work/out")" -eq 2 ] ||
     fail "the config in host.c is not used"
-  call_host '{}'
+  call_host greet '{}'
   [ "$(grep -c '^error the input is not valid' "$work/out")" -eq 2 ] ||
     fail "the error in host.c is wrong"
+
+  call_host count ''
+  [ "$(cat "$work/out")" = $'ok 1\nok 2' ] || fail "the variables in host.c are not kept"
   echo "ok: $mode, libextism"
 done
