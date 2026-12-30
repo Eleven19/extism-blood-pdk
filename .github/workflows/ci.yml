@@ -15,7 +15,8 @@ concurrency:
 
 env:
   LLVM: 22
-  EXTISM_CLI: 1.6.3
+  # Not 1.6.3: its Linux x86-64 binary crashes at the start (extism/cli#115).
+  EXTISM_CLI: 1.6.2
   LIBEXTISM_VERSION: 1.42.0
   # The commit of Blood v0.0.27. The installer checks the SHA-256 of what it downloads.
   BLOOD_INSTALLER: 635fdfc3b31d20361847ba01d5da6d3fd8193937
@@ -32,13 +33,13 @@ jobs:
           - name: Linux x86-64
             os: ubuntu-26.04
             extism: linux-amd64
-            extism_sha256: 34e7ae9bfded6e2c32dee83f70a4e50d34f9d3e80d1762b09625fe82e214d02d
+            extism_sha256: 6468da0fbf699455599a28eeeabe22c573e7d86859e6ff18e3eb08ec792b70ca
             libextism: x86_64-unknown-linux-gnu
             libextism_sha256: b4a5a743f7d01cc61284d810c43e36125979cf86a7ad45a11975aaa005c2a92e
           - name: macOS arm64
             os: macos-26
             extism: darwin-arm64
-            extism_sha256: b4ddbc575b5ac000115247f781723f9b9f284ed87b29c600539d72161b5b29fc
+            extism_sha256: 1e442045b05ef4fe50bb99f9f1fd70808127688d9e548265638db2bd77b728f3
             libextism: aarch64-apple-darwin
             libextism_sha256: b9cd8deefe822da391fd39ceeb141cbc9f703eb13a0cb411562de25460479c3a
     steps:

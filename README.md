@@ -65,6 +65,9 @@ blood build greet.greet --target wasm32-unknown-unknown --emit cdylib -o greet.w
 extism call greet.wasm greet --input '{"name":"Ada"}' --log-level info
 ```
 
+On Linux x86-64, use Extism CLI 1.6.2. The 1.6.3 binary
+[crashes at the start](https://github.com/extism/cli/issues/115).
+
 The modules use WebAssembly SIMD. For a host without SIMD, set `BLOOD_CPU=-mno-simd128` when you
 build.
 
