@@ -4,6 +4,16 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `run_text` and `run_json`: run a plug-in function that takes and returns text or JSON, and
+  report its failure to the host.
+
+### Changed
+
+- A log message below the host's log level is not sent. A plug-in that logs now imports
+  `get_log_level` from the host.
+
 ## [0.1.0] - 2026-12-30
 
 The first release. It is for Blood 0.0.27.

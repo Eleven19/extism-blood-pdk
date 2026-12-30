@@ -11,18 +11,27 @@ This is a community project. It is not an official Extism or Blood package.
 ## Example
 
 ```blood
-fn run() -> i32 needs { extism_pdk.Host } {
-    let name = extism_pdk.input_text() catch { std.Malformed { .. } => {
-        return extism_pdk.fail_with("the input is not UTF-8")
-    } }
+@derive(Copy, Show)
+enum Refusal { NoName }
+
+fn greeting(name: str) -> str needs { extism_pdk.Host } fails { Refusal } {
+    if name.is_empty() { fail .NoName }
     extism_pdk.Host.log(.Info, "greeting $name")
-    extism_pdk.output_text("Hello, $name!")
-    0
+    "Hello, $name!"
+}
+
+fn run() -> i32 needs { extism_pdk.Host } {
+    extism_pdk.run_text({ name => try greeting(name) })
 }
 
 @export("greet")
 pub fn greet() -> i32 { provide { extism_pdk.Live } { run() } }
 ```
+
+`run_text` reads the input, writes the output and returns the exit code. If `greeting` fails, the
+host gets the failure as the error message: here, `Refusal.NoName`. To write your own message,
+implement `std.Show` for the error type. `run_json` does the same for types that derive
+`std.Json`.
 
 [`examples/greet`](examples/greet) is a complete plug-in with JSON input and output, and tests.
 
@@ -109,6 +118,7 @@ test "greets by name" {
 | Extism feature | Supported |
 | --- | --- |
 | Input, output and errors | Yes |
+| Functions with text or JSON input and output | Yes |
 | Logging | Yes |
 | Config, variables and HTTP | Not yet |
 | Host functions of your own | Not yet |

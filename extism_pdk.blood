@@ -1,8 +1,8 @@
 /// Write Extism plug-ins in Blood.
 ///
-/// A plug-in function reads its input with [[input]] or [[input_text]], and answers with
-/// [[output]] or [[fail_with]]. It needs only [[Host]]: provide [[Live]] in the exported
-/// function, and [[Host.Capture]] in a native test.
+/// Write a plug-in function with [[run_text]] or [[run_json]]. For other data, read the input with
+/// [[Host.input]] and answer with [[Host.output]] or [[fail_with]]. A plug-in function needs only
+/// [[Host]]: provide [[Live]] in the exported function, and [[Host.Capture]] in a native test.
 namespace extism_pdk
 
 /// How important a log message is.
@@ -23,7 +23,8 @@ pub service Host {
     fn output(bytes: [u8]);
     /// Sets the error message of this call. The host reports it when the function returns non-zero.
     fn error(message: str);
-    /// Sends a message to the host's log. An empty message is not sent.
+    /// Sends a message to the host's log. An empty message, or one below the host's log level, is
+    /// not sent.
     fn log(level: LogLevel, message: str);
 }
 
@@ -72,4 +73,39 @@ pub fn output_text(text: str) needs { Host } { Host.output(std.bytes.of_str(text
 pub fn fail_with(message: str) -> i32 needs { Host } {
     Host.error(message)
     1
+}
+
+/// Runs a plug-in function that takes text and returns text. The return value is the exit code.
+///
+/// A failure of `body` becomes the error message, as its `Show` text. Input that is not UTF-8 is
+/// an error, and `body` does not run.
+///
+/// Write `try` before a call that can fail: `run_text({ name => try greeting(name) })`.
+pub fn run_text<E: Show>(body: str -> Result<str, E>) -> i32 needs { Host } {
+    let input = input_text() catch { std.Malformed { .. } => {
+        return fail_with("the input is not UTF-8")
+    } }
+    match body(input) {
+        .Ok(output) => {
+            output_text(output)
+            0
+        }
+        .Err(e) => fail_with("$e")
+    }
+}
+
+/// Runs a plug-in function that takes JSON and returns JSON, as [[run_text]] does for text. Input
+/// that does not decode to `In` is an error, and `body` does not run.
+pub fn run_json<In: std.Json, Out: std.Json, E: Show>(body: In -> Result<Out, E>) -> i32
+    needs { Host }
+{
+    run_text({ text =>
+        match try std.json.decode<In>(text) {
+            .Ok(input) => match body(input) {
+                .Ok(output) => Result<str, str>.Ok(std.json.encode(output))
+                .Err(e) => .Err("$e")
+            }
+            .Err(e) => .Err("the input is not valid: ${e.format()}")
+        }
+    })
 }

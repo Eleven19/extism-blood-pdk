@@ -54,7 +54,7 @@ for mode in simd no-simd; do
 
   call_cli '{}'
   [ "$status" -ne 0 ] || fail "input that is not a request did not fail"
-  grep -q 'the input is not a request' "$work/err" || fail "the error message is missing"
+  grep -q 'the input is not valid' "$work/err" || fail "the error message is missing"
   echo "ok: $mode, Extism CLI"
 
   [ -n "$libextism" ] || continue
@@ -62,7 +62,7 @@ for mode in simd no-simd; do
   [ "$(grep -cxF 'ok {"greeting":"Hello, Ada!"}' "$work/out")" -eq 2 ] ||
     fail "the output in host.c is wrong"
   call_host '{}'
-  [ "$(grep -c '^error the input is not a request' "$work/out")" -eq 2 ] ||
+  [ "$(grep -c '^error the input is not valid' "$work/out")" -eq 2 ] ||
     fail "the error in host.c is wrong"
   echo "ok: $mode, libextism"
 done
