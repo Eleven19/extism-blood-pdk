@@ -28,10 +28,8 @@ pub fn greet() -> i32 { provide { extism_pdk.Live } { run() } }
 
 ## Add the package
 
-There is no tagged release yet, so use a full commit SHA:
-
 ```sh
-blood pkg add github:Eleven19/extism-blood-pdk@COMMIT_SHA --name extism_pdk --allow-ffi
+blood pkg add github:Eleven19/extism-blood-pdk@v0.1.0 --name extism_pdk --allow-ffi
 ```
 
 `--allow-ffi` is necessary because the package contains a small C file, [`shim.c`](shim.c).
