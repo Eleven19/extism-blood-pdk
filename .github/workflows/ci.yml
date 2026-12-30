@@ -110,6 +110,7 @@ jobs:
         run: scripts/site.sh --out "$RUNNER_TEMP/site" --base "/${GITHUB_REPOSITORY#*/}"
 
       - run: node scripts/host_test.mjs
+      - run: scripts/browser_test.sh
 
       - name: Keep the site for the deployment
         if: runner.os == 'Linux' && github.ref == 'refs/heads/main'

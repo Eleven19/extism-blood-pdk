@@ -298,6 +298,7 @@ The text is in [`docs`](docs), and the program that makes the site is in [`site`
 scripts/site.sh                    # serves the site on http://localhost:8080
 scripts/site.sh --out build        # writes it as static files
 node scripts/host_test.mjs         # runs the plug-ins in the host of the site
+scripts/browser_test.sh            # runs the code of the browser guide in Extism's JavaScript SDK
 cd site && blood check && blood lint && blood test
 ```
 

@@ -39,6 +39,7 @@ pub fn sections() -> Vec<Section> {
             Page { slug: "vars", title: "Variables", summary: "Keep data from one call to the next." }
             Page { slug: "http", title: "HTTP", summary: "Ask the host to send a request." }
             Page { slug: "host-functions", title: "Host functions", summary: "Call functions that only your host has." }
+            Page { slug: "browser", title: "Run in a browser", summary: "Make a web page the host, with no server program." }
         ] }
         Section { title: "Look it up", pages: [
             Page { slug: "reference", title: "API reference", summary: "Every public function, type, service and layer." }
