@@ -1,0 +1,12 @@
+namespace loud
+
+layer Voice.Fixed(reply: str): Voice {
+    fn shout(_text: str) -> str { reply.clone() }
+}
+
+test "adds an exclamation mark to the answer of the host" {
+    provide { extism_pdk.Host.Capture("hello"), Voice.Fixed("HELLO") } {
+        assert run() == 0
+        assert extism_pdk.Captured.output_text()? == "HELLO!"
+    }
+}

@@ -1,0 +1,28 @@
+namespace loud
+
+/// What this plug-in asks of its host.
+service Voice {
+    /// The text in capital letters.
+    fn shout(text: str) -> str;
+}
+
+/// The functions in `imports.c`.
+extern service Imports {
+    fn shout(text: u64) -> u64 = "host_shout"
+}
+
+layer Voice.Extism: Voice needs { Imports, extism_pdk.Kernel } {
+    fn shout(text: str) -> str {
+        let block = extism_pdk.store_block(std.bytes.of_str(text))
+        let reply = extism_pdk.take_block(Imports.shout(block)) ?? Vec.new<u8>()
+        extism_pdk.free_block(block)
+        std.text.from_utf8_lossy(reply)
+    }
+}
+
+fn run() -> i32 needs { extism_pdk.Host, Voice } {
+    extism_pdk.run_text({ text => Result<str, str>.Ok("${Voice.shout(text)}!") })
+}
+
+@export("loud")
+pub fn loud() -> i32 { provide { extism_pdk.Live, Imports, Voice.Extism } { run() } }

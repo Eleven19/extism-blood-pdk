@@ -150,6 +150,51 @@ plug-in. In a native test, provide `extism_pdk.Vars.Memory`.
 
 [`examples/count`](examples/count) is a complete plug-in that counts its calls.
 
+## Call host functions of your own
+
+A host can give a plug-in more functions, in the module `extism:host/user`. To call one, you need
+a small C file in your plug-in, because Blood 0.0.27 cannot name the module of an import. Copy
+[`examples/loud/imports.c`](examples/loud/imports.c), and write one `HOST_FN` line for each
+function: the result, the name, the parameters, and the arguments.
+
+```c
+HOST_FN(uint64_t, shout, (uint64_t text), (text))
+HOST_FN(void, remember, (uint64_t key, uint64_t value), (key, value))
+HOST_FN(uint64_t, workspace, (void), ())
+```
+
+Add the file and its functions to `package.blood`:
+
+```blood
+ffi: Ffi { symbols: ["loud", "host_*"], common: Link { c_sources: ["imports.c"] } }
+```
+
+Then declare the functions in Blood. Each name starts with `host_`:
+
+```blood
+extern service Imports {
+    fn shout(text: u64) -> u64 = "host_shout"
+}
+
+layer Voice.Extism: Voice needs { Imports, extism_pdk.Kernel } {
+    fn shout(text: str) -> str {
+        let block = extism_pdk.store_block(std.bytes.of_str(text))
+        let reply = extism_pdk.take_block(Imports.shout(block)) ?? Vec.new<u8>()
+        extism_pdk.free_block(block)
+        std.text.from_utf8_lossy(reply)
+    }
+}
+```
+
+Extism passes text and bytes as the offset of a block in the host's memory. `store_block` makes a
+block, `take_block` reads and frees the block that the host returns, and `free_block` frees your
+own block.
+
+`Voice` is a service of the plug-in, so a native test can provide a different layer for it.
+[`examples/loud`](examples/loud) is the complete plug-in, with a test. To give it `shout` in the
+Extism CLI, use `--link extism:host/user=shout.wasm`, where `shout.wasm` is a module that exports
+the function, such as [`scripts/shout.c`](scripts/shout.c).
+
 ## What it supports
 
 | Extism feature | Supported |
@@ -160,7 +205,7 @@ plug-in. In a native test, provide `extism_pdk.Vars.Memory`.
 | Config | Yes |
 | Variables | Yes |
 | HTTP | Not yet |
-| Host functions of your own | Not yet |
+| Host functions of your own | Yes, with a small C file |
 
 ## Develop
 
@@ -169,9 +214,10 @@ blood check && blood lint && blood test
 scripts/acceptance.sh
 ```
 
-`acceptance.sh` builds the example plug-ins and calls them in the Extism CLI. If you set `LIBEXTISM` to
-a directory with an unpacked [libextism release](https://github.com/extism/extism/releases), it also
-calls the plug-ins from a small C host, which uses Wasmtime.
+`acceptance.sh` builds the example plug-ins and calls them in the Extism CLI. If you set
+`LIBEXTISM` to a directory with an unpacked
+[libextism release](https://github.com/extism/extism/releases), it also calls the plug-ins from a
+small C host, which uses Wasmtime.
 
 CI runs the same commands on Linux x86-64 and macOS arm64.
 

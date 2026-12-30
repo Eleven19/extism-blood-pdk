@@ -48,11 +48,17 @@ else
   echo "skipped: LIBEXTISM is not set, so there is no test in Wasmtime"
 fi
 
+# The CLI gets the host function `shout` from a second module. host.c has its own.
+"${BLOOD_CC:-clang}" --target=wasm32 -O2 -Wall -Wextra -Werror -c scripts/shout.c \
+  -o "$work/shout.o"
+"${BLOOD_WASM_LD:-wasm-ld}" --no-entry "$work/shout.o" -o "$work/shout.wasm"
+
 for mode in simd no-simd; do
   flags=
   if [ "$mode" = no-simd ]; then flags=-mno-simd128; fi
   build greet
   build count
+  build loud
 
   call_cli greet '{"name":"Ada"}'
   [ "$status" -eq 0 ] || fail "the call returned $status"
@@ -69,6 +75,9 @@ for mode in simd no-simd; do
   # Variables keep their values between the calls.
   call_cli count '' --loop 3
   [ "$(tr -s '\n' ' ' <"$work/out")" = '1 2 3 ' ] || fail "the variables are not kept"
+
+  call_cli loud 'hello' --link "extism:host/user=$work/shout.wasm"
+  [ "$(cat "$work/out")" = 'HELLO!' ] || fail "the host function is not used"
   echo "ok: $mode, Extism CLI"
 
   [ -n "$libextism" ] || continue
@@ -84,5 +93,9 @@ for mode in simd no-simd; do
 
   call_host count ''
   [ "$(cat "$work/out")" = $'ok 1\nok 2' ] || fail "the variables in host.c are not kept"
+
+  call_host loud 'hello'
+  [ "$(cat "$work/out")" = $'ok HELLO!\nok HELLO!' ] ||
+    fail "the host function in host.c is not used"
   echo "ok: $mode, libextism"
 done

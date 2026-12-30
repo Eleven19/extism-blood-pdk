@@ -6,6 +6,9 @@
  * Calls the function two times on one plug-in, without WASI, because a host
  * can keep a plug-in for many calls. Prints one line for each call: "ok" and
  * the output, or "error" and the message.
+ *
+ * The plug-in can import one function from this host: `shout`, which returns
+ * its text in capital letters.
  */
 #include <extism.h>
 #include <stdio.h>
@@ -24,6 +27,21 @@ static uint8_t *read_file(const char *path, size_t *length) {
   return bytes;
 }
 
+static void shout(ExtismCurrentPlugin *plugin, const ExtismVal *inputs, ExtismSize n_inputs,
+                  ExtismVal *outputs, ExtismSize n_outputs, void *data) {
+  (void)n_inputs, (void)n_outputs, (void)data;
+  ExtismMemoryHandle text = (ExtismMemoryHandle)inputs[0].v.i64;
+  ExtismSize length = extism_current_plugin_memory_length(plugin, text);
+  ExtismMemoryHandle reply = extism_current_plugin_memory_alloc(plugin, length);
+  /* The memory can move when it grows, so get its address after the allocation. */
+  uint8_t *memory = extism_current_plugin_memory(plugin);
+  for (ExtismSize i = 0; i < length; i++) {
+    uint8_t c = memory[text + i];
+    memory[reply + i] = c >= 'a' && c <= 'z' ? c - 32 : c;
+  }
+  outputs[0].v.i64 = (int64_t)reply;
+}
+
 int main(int argc, char **argv) {
   if (argc != 4 && argc != 5) {
     fprintf(stderr, "usage: %s PLUGIN.wasm FUNCTION INPUT [CONFIG_JSON]\n", argv[0]);
@@ -35,8 +53,11 @@ int main(int argc, char **argv) {
     fprintf(stderr, "cannot read %s\n", argv[1]);
     return 2;
   }
+  ExtismValType i64 = ExtismValType_I64;
+  ExtismFunction *function = extism_function_new("shout", &i64, 1, &i64, 1, shout, NULL, NULL);
+  const ExtismFunction *functions[] = {function};
   char *message = NULL;
-  ExtismPlugin *plugin = extism_plugin_new(wasm, length, NULL, 0, false, &message);
+  ExtismPlugin *plugin = extism_plugin_new(wasm, length, functions, 1, false, &message);
   free(wasm);
   if (!plugin) {
     fprintf(stderr, "cannot load the plug-in: %s\n", message);

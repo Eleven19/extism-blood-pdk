@@ -1,0 +1,22 @@
+/// Blocks of the host's memory, for host functions of your own.
+///
+/// Extism passes text and bytes to a host function, and back, as the offset of a block. An empty
+/// block has the offset 0.
+namespace extism_pdk
+
+/// Copies `bytes` into a new block, and returns its offset. Free the block with [[free_block]]
+/// after the host function returns.
+pub fn store_block(bytes: [u8]) -> u64 needs { Kernel } { Kernel.block_store(bytes) }
+
+/// Copies a block that the host returned, and frees it. An empty block is `.None`.
+pub fn take_block(block: u64) -> Option<Vec<u8>> needs { Kernel } {
+    let length = Kernel.block_length(block)
+    if length == 0 { return .None }
+    let bytes = Vec.filled<u8>(length, 0)
+    Kernel.block_read(block, mut bytes)
+    Kernel.block_free(block)
+    .Some(bytes)
+}
+
+/// Frees a block that [[store_block]] made.
+pub fn free_block(block: u64) needs { Kernel } { Kernel.block_free(block) }

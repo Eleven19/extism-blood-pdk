@@ -4,7 +4,8 @@
 /// [[Host.input]] and answer with [[Host.output]] or [[fail_with]]. A plug-in function needs only
 /// [[Host]], [[Config]] if it has settings, and [[Vars]] if it keeps data between calls. Provide
 /// [[Live]] in the exported function. In a native test, provide [[Host.Capture]],
-/// [[Config.Fixed]] and [[Vars.Memory]].
+/// [[Config.Fixed]] and [[Vars.Memory]]. To call host functions of your own, use [[store_block]]
+/// and [[take_block]].
 namespace extism_pdk
 
 /// How important a log message is.
@@ -41,16 +42,9 @@ pub extern service Kernel {
     fn var_get(key: [u8]) -> u64 = "blood_extism_var_get"
     fn var_set(key: [u8], value: [u8]) = "blood_extism_var_set"
     fn block_length(block: u64) -> u64 = "blood_extism_block_length"
-    fn block_take(block: u64, mut out: [u8]) = "blood_extism_block_take"
-}
-
-/// Copies a block that the host returned, and frees it. An empty block is `.None`.
-priv fn take_block(block: u64) -> Option<Vec<u8>> needs { Kernel } {
-    let length = Kernel.block_length(block)
-    if length == 0 { return .None }
-    let bytes = Vec.filled<u8>(length, 0)
-    Kernel.block_take(block, mut bytes)
-    .Some(bytes)
+    fn block_read(block: u64, mut out: [u8]) = "blood_extism_block_read"
+    fn block_store(bytes: [u8]) -> u64 = "blood_extism_block_store"
+    fn block_free(block: u64) = "blood_extism_block_free"
 }
 
 /// The host that runs the plug-in, over the Extism kernel.
