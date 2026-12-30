@@ -38,7 +38,7 @@ implement `std.Show` for the error type. `run_json` does the same for types that
 ## Add the package
 
 ```sh
-blood pkg add github:Eleven19/extism-blood-pdk@v0.1.0 --name extism_pdk --allow-ffi
+blood pkg add github:Eleven19/extism-blood-pdk@v0.2.0 --name extism_pdk --allow-ffi
 ```
 
 `--allow-ffi` is necessary because the package contains a small C file, [`shim.c`](shim.c).
