@@ -117,8 +117,9 @@ uint32_t blood_extism_http_status(void) { return (uint32_t)kernel_http_status_co
 
 uint64_t blood_extism_http_headers(void) { return kernel_http_headers(); }
 
-/* Offset 0 is not a block, and has the length 0. */
-uint64_t blood_extism_block_length(uint64_t block) { return kernel_length(block); }
+/* Offset 0 is not a block, and has the length 0. Do not ask the host, because Extism's JavaScript SDK
+   can answer 1. */
+uint64_t blood_extism_block_length(uint64_t block) { return block == 0 ? 0 : kernel_length(block); }
 
 void blood_extism_block_read(uint64_t block, uint8_t *out, size_t length) {
   size_t i = 0;

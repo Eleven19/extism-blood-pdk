@@ -14,6 +14,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `Config.get`, `Vars.get` and `take_block` return `.None` for a missing value in Extism's JavaScript
+  SDK. Before, the first call could return one byte.
 - The README shows the `ffi` line that `package.blood` must have. Without it, a plug-in did not
   build. The README also calls its example with the correct input.
 - The README no longer tells you that Apple's `clang` has no `wasm32` target. New versions have it.
