@@ -11,6 +11,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `Config`: the settings that the host gives to a plug-in, with `Config.Fixed` for native tests.
 - `Vars`: data that a plug-in keeps between calls, with `Vars.Memory` for native tests.
 - `examples/count`: a plug-in that counts its calls.
+- `Http`: HTTP requests that the host sends for a plug-in, with `Http.Fake` for native tests.
+- `examples/relay`: a plug-in that sends its input to a server.
 - `store_block`, `take_block` and `free_block`: pass text and bytes to host functions of your own.
 - `examples/loud`: a plug-in that calls a function of its host.
 

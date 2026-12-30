@@ -1,0 +1,84 @@
+/// HTTP requests that the host sends for a plug-in.
+namespace extism_pdk
+
+/// An HTTP request.
+@derive(Eq, Show)
+pub struct HttpRequest {
+    pub url: str
+    /// The method, in capital letters.
+    pub method: str = "GET"
+    /// The headers. If a name occurs more than one time, only its last value is sent.
+    pub headers: Vec<(str, str)> = []
+    /// The body. An empty body is not sent.
+    pub body: Vec<u8> = []
+}
+
+/// The answer to an [[HttpRequest]].
+@derive(Eq, Show)
+pub struct HttpResponse {
+    pub status: u16
+    /// The headers. There are none unless the host lets the plug-in read them.
+    pub headers: Vec<(str, str)> = []
+    pub body: Vec<u8> = []
+}
+
+/// The HTTP client of the plug-in.
+pub service Http {
+    /// Sends the request, and waits for the answer. A status such as 404 is an answer. The host
+    /// stops the call if it does not allow the request, or if it gets no answer.
+    fn send(request: HttpRequest) -> HttpResponse;
+}
+
+/// The request as the Extism host reads it. It gets the body separately.
+@derive(std.Json)
+priv struct RequestHead {
+    priv url: str
+    priv method: str
+    priv headers: Map<str, str>
+}
+
+/// The HTTP client of the Extism host.
+pub layer Http.Extism: Http needs { Kernel } {
+    fn send(request: HttpRequest) -> HttpResponse {
+        let headers = Map.new<str, str>()
+        for (name, value) in request.headers { headers.insert(name.clone(), value.clone()) }
+        let head = RequestHead { url: request.url.clone(), method: request.method.clone(), headers }
+        let reply = Kernel.http_request(std.bytes.of_str(std.json.encode(head)), request.body)
+        HttpResponse {
+            status: Kernel.http_status().to_u16()
+            headers: response_headers()
+            body: take_block(reply) ?? Vec.new<u8>()
+        }
+    }
+}
+
+/// The headers of the last answer. A host that does not let the plug-in read them gives none.
+priv fn response_headers() -> Vec<(str, str)> needs { Kernel } {
+    let json = take_block(Kernel.http_headers()) ?? return []
+    let headers = std.json.decode_bytes<Map<str, str>>(json) catch { std.json.Bad { .. } => return [] }
+    headers.entries()
+}
+
+/// A client that sends nothing, for native tests. `answer` makes the response to each request.
+pub layer Http.Fake(answer: fn(move HttpRequest) -> HttpResponse): Http {
+    fn send(request: HttpRequest) -> HttpResponse { answer(request.clone()) }
+}
+
+/// Sends a GET request to `url`, as [[Http.send]] does.
+pub fn Http.get(url: str) -> HttpResponse needs { Http } {
+    Http.send(HttpRequest { url: url.clone() })
+}
+
+/// The value of the header `name`, in capital or small letters, or `.None` if there is no such
+/// header.
+pub fn HttpResponse.header(response: HttpResponse, name: str) -> Option<str> {
+    for (key, value) in response.headers {
+        if std.text.eq_ignore_ascii_case(key, name) { return .Some(value.clone()) }
+    }
+    .None
+}
+
+/// The body as text, or `Malformed` at the first byte that is not UTF-8.
+pub fn HttpResponse.text(response: HttpResponse) -> str fails { std.Malformed } {
+    std.text.from_utf8(response.body)?
+}

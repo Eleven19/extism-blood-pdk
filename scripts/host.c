@@ -1,7 +1,9 @@
 /*
  * A small Extism host, over libextism, which uses Wasmtime.
  *
- *   host PLUGIN.wasm FUNCTION INPUT [CONFIG_JSON]
+ *   host PLUGIN FUNCTION INPUT [CONFIG_JSON]
+ *
+ * PLUGIN is a .wasm file, or an Extism manifest in JSON.
  *
  * Calls the function two times on one plug-in, without WASI, because a host
  * can keep a plug-in for many calls. Prints one line for each call: "ok" and
@@ -44,7 +46,7 @@ static void shout(ExtismCurrentPlugin *plugin, const ExtismVal *inputs, ExtismSi
 
 int main(int argc, char **argv) {
   if (argc != 4 && argc != 5) {
-    fprintf(stderr, "usage: %s PLUGIN.wasm FUNCTION INPUT [CONFIG_JSON]\n", argv[0]);
+    fprintf(stderr, "usage: %s PLUGIN FUNCTION INPUT [CONFIG_JSON]\n", argv[0]);
     return 2;
   }
   size_t length = 0;
@@ -64,6 +66,7 @@ int main(int argc, char **argv) {
     extism_plugin_new_error_free(message);
     return 2;
   }
+  extism_plugin_allow_http_response_headers(plugin);
   if (argc == 5 &&
       !extism_plugin_config(plugin, (const uint8_t *)argv[4], strlen(argv[4]))) {
     fprintf(stderr, "cannot set the config\n");

@@ -28,6 +28,9 @@ KERNEL("error_set") void kernel_error_set(uint64_t offset);
 KERNEL("config_get") uint64_t kernel_config_get(uint64_t key);
 KERNEL("var_get") uint64_t kernel_var_get(uint64_t key);
 KERNEL("var_set") void kernel_var_set(uint64_t key, uint64_t value);
+KERNEL("http_request") uint64_t kernel_http_request(uint64_t head, uint64_t body);
+KERNEL("http_status_code") int32_t kernel_http_status_code(void);
+KERNEL("http_headers") uint64_t kernel_http_headers(void);
 KERNEL("get_log_level") int32_t kernel_get_log_level(void);
 KERNEL("log_trace") void kernel_log_trace(uint64_t offset);
 KERNEL("log_debug") void kernel_log_debug(uint64_t offset);
@@ -103,6 +106,17 @@ void blood_extism_var_set(const uint8_t *key, size_t key_length,
   kernel_var_set(key_block, to_kernel(value, value_length));
 }
 
+/* The host frees both blocks. An empty body has the offset 0, which means no body. */
+uint64_t blood_extism_http_request(const uint8_t *head, size_t head_length,
+                                   const uint8_t *body, size_t body_length) {
+  uint64_t head_block = to_kernel(head, head_length);
+  return kernel_http_request(head_block, to_kernel(body, body_length));
+}
+
+uint32_t blood_extism_http_status(void) { return (uint32_t)kernel_http_status_code(); }
+
+uint64_t blood_extism_http_headers(void) { return kernel_http_headers(); }
+
 /* Offset 0 is not a block, and has the length 0. */
 uint64_t blood_extism_block_length(uint64_t block) { return kernel_length(block); }
 
@@ -153,6 +167,12 @@ void blood_extism_var_set(const uint8_t *key, size_t key_length,
                           const uint8_t *value, size_t value_length) {
   (void)key; (void)key_length; (void)value; (void)value_length; no_kernel();
 }
+uint64_t blood_extism_http_request(const uint8_t *head, size_t head_length,
+                                   const uint8_t *body, size_t body_length) {
+  (void)head; (void)head_length; (void)body; (void)body_length; no_kernel(); return 0;
+}
+uint32_t blood_extism_http_status(void) { no_kernel(); return 0; }
+uint64_t blood_extism_http_headers(void) { no_kernel(); return 0; }
 uint64_t blood_extism_block_length(uint64_t block) { (void)block; no_kernel(); return 0; }
 void blood_extism_block_read(uint64_t block, uint8_t *out, size_t length) {
   (void)block; (void)out; (void)length; no_kernel();

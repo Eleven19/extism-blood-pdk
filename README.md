@@ -150,6 +150,44 @@ plug-in. In a native test, provide `extism_pdk.Vars.Memory`.
 
 [`examples/count`](examples/count) is a complete plug-in that counts its calls.
 
+## Send HTTP requests
+
+`Http` asks the host to send a request:
+
+```blood
+fn page(url: str) -> str needs { extism_pdk.Http } fails { std.Malformed } {
+    extism_pdk.Http.get(url).text()?
+}
+```
+
+For other methods, headers or a body, use `Http.send`:
+
+```blood
+let response = extism_pdk.Http.send(extism_pdk.HttpRequest {
+    url: "https://example.com/notes"
+    method: "POST"
+    headers: [("content-type", "text/plain")]
+    body: std.bytes.of_str("Hello")
+})
+```
+
+`Live` provides `Http` in a plug-in. In a native test, provide `Http.Fake`, which gives each
+request to a function that makes the answer. The function cannot use variables from the test:
+
+```blood
+extism_pdk.Http.Fake({ move request => extism_pdk.HttpResponse { status: 200, body: request.body } })
+```
+
+- The host refuses all requests by default. It must allow each server, for example with
+  `--allow-host example.com` in the Extism CLI.
+- A status such as 404 is a normal answer, so examine `response.status`. If the host refuses a
+  request, gets no answer, or gets an answer that is too large, it stops the call, and the plug-in
+  cannot handle that error.
+- `response.header("content-type")` is `.None` unless the host lets plug-ins read the headers. In
+  the Extism CLI, the option is `--enable-http-response-headers`.
+
+[`examples/relay`](examples/relay) is a complete plug-in that sends its input to a server.
+
 ## Call host functions of your own
 
 A host can give a plug-in more functions, in the module `extism:host/user`. To call one, you need
@@ -204,7 +242,7 @@ the function, such as [`scripts/shout.c`](scripts/shout.c).
 | Logging | Yes |
 | Config | Yes |
 | Variables | Yes |
-| HTTP | Not yet |
+| HTTP | Yes |
 | Host functions of your own | Yes, with a small C file |
 
 ## Develop
@@ -217,7 +255,7 @@ scripts/acceptance.sh
 `acceptance.sh` builds the example plug-ins and calls them in the Extism CLI. If you set
 `LIBEXTISM` to a directory with an unpacked
 [libextism release](https://github.com/extism/extism/releases), it also calls the plug-ins from a
-small C host, which uses Wasmtime.
+small C host, which uses Wasmtime. The script needs Python 3, for a local HTTP server.
 
 CI runs the same commands on Linux x86-64 and macOS arm64.
 

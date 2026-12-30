@@ -9,7 +9,16 @@ cd "$(dirname "$0")/.."
 extism=${EXTISM:-extism}
 libextism=${LIBEXTISM:-}
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+server=
+trap cleanup EXIT
+
+cleanup() {
+  if [ -n "$server" ]; then
+    kill "$server"
+    wait "$server" 2>/dev/null || true
+  fi
+  rm -rf "$work"
+}
 
 fail() {
   echo "FAIL ($mode): $1" >&2
@@ -32,9 +41,12 @@ call_cli() {
 }
 
 # Calls the example $1 two times in host.c with the input $2, and the config $3 if there is one.
+# Uses the manifest of the example, if there is one.
 call_host() {
+  local plugin="$work/$1.wasm"
+  if [ -f "$work/$1.json" ]; then plugin="$work/$1.json"; fi
   LD_LIBRARY_PATH="$libextism" DYLD_LIBRARY_PATH="$libextism" \
-    "$work/host" "$work/$1.wasm" "$@" >"$work/out" 2>"$work/err" ||
+    "$work/host" "$plugin" "$@" >"$work/out" 2>"$work/err" ||
     fail "host.c did not run the plug-in"
 }
 
@@ -53,12 +65,24 @@ fi
   -o "$work/shout.o"
 "${BLOOD_WASM_LD:-wasm-ld}" --no-entry "$work/shout.o" -o "$work/shout.wasm"
 
+# The example `relay` sends its requests to this server.
+python3 scripts/server.py >"$work/port" &
+server=$!
+for _ in $(seq 50); do
+  if [ -s "$work/port" ]; then break; fi
+  sleep 0.1
+done
+[ -s "$work/port" ] || { echo "FAIL: the HTTP server did not start" >&2; exit 1; }
+url="http://127.0.0.1:$(cat "$work/port")"
+echo "{\"wasm\":[{\"path\":\"$work/relay.wasm\"}],\"allowed_hosts\":[\"127.0.0.1\"]}" >"$work/relay.json"
+
 for mode in simd no-simd; do
   flags=
   if [ "$mode" = no-simd ]; then flags=-mno-simd128; fi
   build greet
   build count
   build loud
+  build relay
 
   call_cli greet '{"name":"Ada"}'
   [ "$status" -eq 0 ] || fail "the call returned $status"
@@ -78,6 +102,15 @@ for mode in simd no-simd; do
 
   call_cli loud 'hello' --link "extism:host/user=$work/shout.wasm"
   [ "$(cat "$work/out")" = 'HELLO!' ] || fail "the host function is not used"
+
+  call_cli relay 'hello' --allow-host 127.0.0.1 --enable-http-response-headers \
+    --config "url=$url/echo"
+  [ "$(cat "$work/out")" = 'hello' ] || fail "the answer of the server is wrong"
+  grep -q 'the answer is text/plain' "$work/err" || fail "a header is missing"
+  call_cli relay 'hello' --allow-host 127.0.0.1 --config "url=$url/missing"
+  grep -q 'Problem.Status { code: 404 }' "$work/err" || fail "the HTTP status is wrong"
+  call_cli relay 'hello' --config "url=$url/echo"
+  grep -q 'is not allowed' "$work/err" || fail "the host did not refuse the request"
   echo "ok: $mode, Extism CLI"
 
   [ -n "$libextism" ] || continue
@@ -97,5 +130,11 @@ for mode in simd no-simd; do
   call_host loud 'hello'
   [ "$(cat "$work/out")" = $'ok HELLO!\nok HELLO!' ] ||
     fail "the host function in host.c is not used"
+
+  call_host relay 'hello' "{\"url\":\"$url/echo\"}"
+  [ "$(cat "$work/out")" = $'ok hello\nok hello' ] || fail "the answer in host.c is wrong"
+  call_host relay 'hello' "{\"url\":\"$url/missing\"}"
+  [ "$(grep -cxF 'error Problem.Status { code: 404 }' "$work/out")" -eq 2 ] ||
+    fail "the HTTP status in host.c is wrong"
   echo "ok: $mode, libextism"
 done
