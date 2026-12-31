@@ -18,7 +18,7 @@ This has the same cause. It can also mean that the `Dep` of `extism_pdk` does no
 
 ### unsupported closure
 
-Blood 0.0.27 does not let a function without a name use the services of its layer. Move the code to an ordinary function,
+Blood 0.0.28 does not let a function without a name use the services of its layer. Move the code to an ordinary function,
 or do the work without the inner function. In a layer that calls the host, use
 [`store_text`, `take_text` and `defer`](host-functions.md#make-a-service).
 

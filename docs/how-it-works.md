@@ -53,7 +53,7 @@ import `http_request`.
 
 ## Why there is a C file
 
-Extism requires that a plug-in import the kernel functions from the module `extism:host/env`. Blood 0.0.27 always uses
+Extism requires that a plug-in import the kernel functions from the module `extism:host/env`. Blood 0.0.28 always uses
 the module `env`, and we found no way to change it. The C file
 [`shim.c`](https://github.com/Eleven19/extism-blood-pdk/blob/main/shim.c) names the module. It also copies the bytes.
 
