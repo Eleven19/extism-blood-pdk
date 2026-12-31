@@ -4,16 +4,21 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-31
+
+This release moves to Blood 0.0.28, reduces allocations and copies, adds Windows x86-64 CI and
+guides, and aligns the native test stand-ins with the Extism host. A plug-in for 0.3.0 builds
+without changes.
+
 ### Added
 
 - A guide that tells you how to run a plug-in in a browser, with Extism's JavaScript SDK. CI runs its
   code in the SDK.
-- Windows x86-64: CI runs all checks there, and the guides tell you how to build on Windows. The package
-  did not change. Version 0.3.0 also works on Windows.
+- Windows x86-64: CI runs all checks there, and the guides tell you how to build on Windows.
 
 ### Changed
 
-- The package is pinned to Blood 0.0.28. No code changed. Version 0.3.0 also works with Blood 0.0.28.
+- The package is pinned to Blood 0.0.28.
 - Fewer allocations and copies across host, config, variable, HTTP and block calls, and fewer empty
   calls into the Extism kernel.
 - `Host.Capture` accepts bytes as well as text and skips empty log messages, and `Config.Fixed`
@@ -79,7 +84,8 @@ The first release. It is for Blood 0.0.27.
 - A plug-in now stops when the host cannot allocate memory. Before, it copied its data to
   offset 0 of the host's memory.
 
-[Unreleased]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Eleven19/extism-blood-pdk/releases/tag/v0.1.0
