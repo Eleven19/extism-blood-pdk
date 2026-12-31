@@ -32,8 +32,8 @@ test "each page has its own address" {
 
 test "shell includes the light, dark and system theme switcher" {
     let page = missing_page("/pdk").into_str()
-    assert page.contains("data-theme-set=\"light\"")
-    assert page.contains("data-theme-set=\"dark\"")
-    assert page.contains("data-theme-set=\"system\"")
+    assert page.contains("data-theme-set=\"light\" aria-pressed=\"false\" aria-label=\"Light theme\"")
+    assert page.contains("data-theme-set=\"dark\" aria-pressed=\"false\" aria-label=\"Dark theme\"")
+    assert page.contains("data-theme-set=\"system\" aria-pressed=\"true\" aria-label=\"System theme\"")
     assert page.contains("localStorage.getItem(\"theme\")")
 }
