@@ -5,31 +5,19 @@
 
 :root {
   color-scheme: light dark;
-  --ground: #f6f7fb;
-  --ink: #1b1c36;
-  --quiet: #585b78;
-  --line: #d3d7e6;
-  --ask: #b80f2c;
-  --ask-ground: #fbe8ec;
-  --answer: #2747b5;
-  --answer-ground: #e5eafb;
-  --code: #eceff8;
-  --wall: #1b1c36;
+  --ground: light-dark(#f6f7fb, #151630);
+  --ink: light-dark(#1b1c36, #e9eaf6);
+  --quiet: light-dark(#585b78, #a5a8c6);
+  --line: light-dark(#d3d7e6, #35385e);
+  --ask: light-dark(#b80f2c, #ff8595);
+  --ask-ground: light-dark(#fbe8ec, #3a1a33);
+  --answer: light-dark(#2747b5, #9db4ff);
+  --answer-ground: light-dark(#e5eafb, #1f2a5c);
+  --code: light-dark(#eceff8, #1d1f40);
+  --wall: light-dark(#1b1c36, #e9eaf6);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ground: #151630;
-    --ink: #e9eaf6;
-    --quiet: #a5a8c6;
-    --line: #35385e;
-    --ask: #ff8595;
-    --ask-ground: #3a1a33;
-    --answer: #9db4ff;
-    --answer-ground: #1f2a5c;
-    --code: #1d1f40;
-    --wall: #e9eaf6;
-  }
-}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 html { scroll-padding-top: 1.5rem; -webkit-text-size-adjust: 100%; }
@@ -49,8 +37,12 @@ code { font-size: 0.92em; }
 
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 2rem; padding: 1.1rem clamp(1rem, 4vw, 3rem); }
 .top a { text-decoration: none; }
-.top nav { display: flex; gap: 1.5rem; }
+.top nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; }
 .name { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; }
+.theme { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--code); gap: 2px; }
+.theme button { padding: 0.2rem 0.55rem; border: 0; border-radius: 4px; background: transparent; color: var(--quiet); font: 600 0.82rem/1.35 Next, system-ui, sans-serif; cursor: pointer; }
+.theme button:hover { color: var(--ink); }
+.theme button[aria-pressed="true"] { background: var(--ground); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
 footer { padding: 2rem clamp(1rem, 4vw, 3rem) 3rem; color: var(--quiet); font-size: 0.95rem; }
 footer p { max-width: 44rem; }
 
