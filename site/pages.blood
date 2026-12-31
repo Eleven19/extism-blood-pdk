@@ -68,13 +68,30 @@ priv fn static_files() -> Vec<(str, str)> {
 /// The plug-ins that the pages run. `scripts/site.sh` builds them.
 priv fn plugins() -> Vec<str> { ["greet", "count", "loud"] }
 
+/// Short content hash for cache-busting query strings (`?v=...`).
+pub fn asset_version(bytes: [u8]) -> str {
+    let digest = std.crypto.sha256(bytes)
+    let out = Vec.with_capacity<u8>(8)
+    for i in 0..4u64 { out.push_hex(digest[i].to_u64(), 2, .Lower) }
+    std.Vec.into_str_lossy(move out)
+}
+
 /// Makes all files of the site from the repository at `root`.
 ///
 /// `base` is the path of the site on its server, such as `/extism-blood-pdk`, or nothing.
 pub fn site_files(root: str, base: str) -> Vec<File> needs { std.sys.Fs } fails { Broken } {
     let files: Vec<File> = []
-    files.push(html_file("index.html", home_page(root, base)?))
-    files.push(html_file("404.html", missing_page(base)))
+    let style_tag = ""
+    let script_tag = ""
+    for (name, media_type) in static_files() {
+        let bytes = read(std.path.join(root, "site/static/$name"))?
+        if name == "style.css" { style_tag = asset_version(bytes) }
+        if name == "demo.js" { script_tag = asset_version(bytes) }
+        files.push(File { path: name.clone(), media_type: media_type.clone(), bytes })
+    }
+    let assets = Assets { style: style_tag, script: script_tag }
+    files.push(html_file("index.html", home_page(root, base, assets)?))
+    files.push(html_file("404.html", missing_page(base, assets)))
     let version = package_version(root)?
     let pages: Vec<Page> = []
     let markdown_pages: Vec<(Page, str)> = []
@@ -87,16 +104,12 @@ pub fn site_files(root: str, base: str) -> Vec<File> needs { std.sys.Fs } fails 
         let body = render(expanded, base)
         let before: Option<Page> = if i > 0 { Option.Some(pages[i - 1].clone()) } else { .None }
         let after: Option<Page> = if i + 1 < pages.len() { Option.Some(pages[i + 1].clone()) } else { .None }
-        files.push(html_file("${page.slug}/index.html", guide_page(page, body, before, after, base)))
+        files.push(html_file("${page.slug}/index.html", guide_page(page, body, before, after, base, assets)))
         files.push(text_file("${page.slug}.md", "text/markdown; charset=utf-8", plain))
         markdown_pages.push((page, plain))
     }
     files.push(text_file("llms.txt", "text/plain; charset=utf-8", llms_index(version, base)))
     files.push(text_file("llms-full.txt", "text/plain; charset=utf-8", llms_full(version, markdown_pages)))
-    for (name, media_type) in static_files() {
-        let bytes = read(std.path.join(root, "site/static/$name"))?
-        files.push(File { path: name.clone(), media_type: media_type.clone(), bytes })
-    }
     for name in plugins() {
         let bytes = read(std.path.join(root, "site/plugins/$name.wasm"))?
         files.push(File { path: "plugins/$name.wasm", media_type: "application/wasm", bytes })
@@ -189,7 +202,8 @@ priv fn goes_somewhere(href: str, page: str, base: str, texts: Map<str, str>) ->
     let parts = href.split("#")
     let path = page.clone()
     if !parts[0].is_empty() {
-        path = std.text.strip_prefix(parts[0], "$base/") ?? return false
+        let no_query = parts[0].split("?")[0]
+        path = std.text.strip_prefix(no_query, "$base/") ?? return false
         if path.is_empty() || path.ends_with("/") { path.push("index.html") }
     }
     let text = texts.get(path) ?? return false
