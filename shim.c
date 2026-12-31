@@ -9,6 +9,24 @@
 #include <stddef.h>
 #include <stdint.h>
 
+uint64_t blood_extism_input_length(void);
+void blood_extism_input_read(uint8_t *out, size_t length);
+void blood_extism_output(const uint8_t *bytes, size_t length);
+void blood_extism_error(const uint8_t *bytes, size_t length);
+void blood_extism_log(uint32_t level, const uint8_t *bytes, size_t length);
+uint64_t blood_extism_config_get(const uint8_t *key, size_t length);
+uint64_t blood_extism_var_get(const uint8_t *key, size_t length);
+void blood_extism_var_set(const uint8_t *key, size_t key_length,
+                          const uint8_t *value, size_t value_length);
+uint64_t blood_extism_http_request(const uint8_t *head, size_t head_length,
+                                   const uint8_t *body, size_t body_length);
+uint32_t blood_extism_http_status(void);
+uint64_t blood_extism_http_headers(void);
+uint64_t blood_extism_block_length(uint64_t block);
+void blood_extism_block_read(uint64_t block, uint8_t *out, size_t length);
+uint64_t blood_extism_block_store(const uint8_t *bytes, size_t length);
+void blood_extism_block_free(uint64_t block);
+
 #ifdef __wasm__
 
 #define KERNEL(name) __attribute__((import_module("extism:host/env"), import_name(name)))
@@ -38,22 +56,31 @@ KERNEL("log_info") void kernel_log_info(uint64_t offset);
 KERNEL("log_warn") void kernel_log_warn(uint64_t offset);
 KERNEL("log_error") void kernel_log_error(uint64_t offset);
 
+/* Copies bytes from the kernel, eight bytes at a time, then the remainder. */
+#define FROM_KERNEL(out, length, base, load64, load8)                          \
+  do {                                                                         \
+    uint64_t base_ = (base);                                                   \
+    size_t i_ = 0;                                                             \
+    for (; (length) - i_ >= 8; i_ += 8) {                                      \
+      uint64_t word_ = (load64)(base_ + i_);                                   \
+      __builtin_memcpy((out) + i_, &word_, 8);                                 \
+    }                                                                          \
+    for (; i_ < (length); i_++) (out)[i_] = (uint8_t)(load8)(base_ + i_);      \
+  } while (0)
+
 uint64_t blood_extism_input_length(void) { return kernel_input_length(); }
 
 void blood_extism_input_read(uint8_t *out, size_t length) {
-  size_t i = 0;
-  for (; length - i >= 8; i += 8) {
-    uint64_t word = kernel_input_load_u64(i);
-    __builtin_memcpy(out + i, &word, 8);
-  }
-  for (; i < length; i++) out[i] = (uint8_t)kernel_input_load_u8(i);
+  FROM_KERNEL(out, length, 0, kernel_input_load_u64, kernel_input_load_u8);
 }
 
 /* Copies bytes into a new kernel block and returns its offset. */
 static uint64_t to_kernel(const uint8_t *bytes, size_t length) {
+  /* Offset 0 is the empty block, so skip the host call when there are no bytes. */
+  if (length == 0) return 0;
   uint64_t block = kernel_alloc(length);
   /* Offset 0 is not a block. Stop here, or the copy overwrites kernel memory. */
-  if (block == 0 && length > 0) __builtin_trap();
+  if (block == 0) __builtin_trap();
   size_t i = 0;
   for (; length - i >= 8; i += 8) {
     uint64_t word;
@@ -122,19 +149,16 @@ uint64_t blood_extism_http_headers(void) { return kernel_http_headers(); }
 uint64_t blood_extism_block_length(uint64_t block) { return block == 0 ? 0 : kernel_length(block); }
 
 void blood_extism_block_read(uint64_t block, uint8_t *out, size_t length) {
-  size_t i = 0;
-  for (; length - i >= 8; i += 8) {
-    uint64_t word = kernel_load_u64(block + i);
-    __builtin_memcpy(out + i, &word, 8);
-  }
-  for (; i < length; i++) out[i] = (uint8_t)kernel_load_u8(block + i);
+  FROM_KERNEL(out, length, block, kernel_load_u64, kernel_load_u8);
 }
 
 uint64_t blood_extism_block_store(const uint8_t *bytes, size_t length) {
   return to_kernel(bytes, length);
 }
 
-void blood_extism_block_free(uint64_t block) { kernel_free(block); }
+void blood_extism_block_free(uint64_t block) {
+  if (block != 0) kernel_free(block);
+}
 
 #else
 

@@ -53,12 +53,14 @@ pub extern service Kernel {
 /// The host that runs the plug-in, over the Extism kernel.
 pub layer Host.Extism: Host needs { Kernel } {
     fn input() -> Vec<u8> {
-        let bytes = Vec.filled<u8>(Kernel.input_length(), 0)
+        let length = Kernel.input_length()
+        if length == 0 { return [] }
+        let bytes = Vec.zeroed_u8(length)
         Kernel.input_read(mut bytes)
         bytes
     }
     fn output(bytes: [u8]) { Kernel.output(bytes) }
-    fn error(message: str) { Kernel.error(std.bytes.of_str(message)) }
+    fn error(message: str) { Kernel.error(message) }
     fn log(level: LogLevel, message: str) {
         let code: u32 = match level {
             .Trace => 0
@@ -67,7 +69,7 @@ pub layer Host.Extism: Host needs { Kernel } {
             .Warn => 3
             .Error => 4
         }
-        Kernel.log(code, std.bytes.of_str(message))
+        Kernel.log(code, message)
     }
 }
 
@@ -76,16 +78,27 @@ pub layer Live = { Kernel, Host.Extism, Config.Extism, Vars.Extism, Http.Extism 
 
 /// The input as text, or `Malformed` at the first byte that is not UTF-8.
 pub fn input_text() -> str needs { Host } fails { std.Malformed } {
-    std.text.from_utf8(Host.input())?
+    std.Vec.into_str(Host.input())?
 }
 
 /// Sets the result of this call to `text`.
-pub fn output_text(text: str) needs { Host } { Host.output(std.bytes.of_str(text)) }
+pub fn output_text(text: str) needs { Host } { Host.output(text) }
 
 /// Sets the error message and returns the exit code of a failed plug-in function.
 pub fn fail_with(message: str) -> i32 needs { Host } {
     Host.error(message)
     1
+}
+
+/// Writes the text result on success, or reports the failure as the error message.
+priv fn finish_text<E: Show>(result: Result<str, E>) -> i32 needs { Host } {
+    match result {
+        .Ok(output) => {
+            output_text(output)
+            0
+        }
+        .Err(e) => fail_with("$e")
+    }
 }
 
 /// Runs a plug-in function that takes text and returns text. The return value is the exit code.
@@ -98,13 +111,7 @@ pub fn run_text<E: Show>(body: str -> Result<str, E>) -> i32 needs { Host } {
     let input = input_text() catch { std.Malformed { .. } => {
         return fail_with("the input is not UTF-8")
     } }
-    match body(input) {
-        .Ok(output) => {
-            output_text(output)
-            0
-        }
-        .Err(e) => fail_with("$e")
-    }
+    finish_text(body(input))
 }
 
 /// Runs a plug-in function that takes bytes and returns bytes, as [[run_text]] does for text.
@@ -123,13 +130,15 @@ pub fn run_bytes<E: Show>(body: [u8] -> Result<Vec<u8>, E>) -> i32 needs { Host 
 pub fn run_json<In: std.Json, Out: std.Json, E: Show>(body: In -> Result<Out, E>) -> i32
     needs { Host }
 {
-    run_text({ text =>
-        match try std.json.decode<In>(text) {
-            .Ok(input) => match body(input) {
-                .Ok(output) => Result<str, str>.Ok(std.json.encode(output))
-                .Err(e) => .Err("$e")
-            }
-            .Err(e) => .Err("the input is not valid: ${e.format()}")
-        }
+    let bytes = Host.input()
+    let input = std.json.decode_bytes<In>(bytes) catch { e => {
+        std.bytes.validate_utf8(bytes) catch { std.Malformed { .. } => {
+            return fail_with("the input is not UTF-8")
+        } }
+        return fail_with("the input is not valid: ${e.format()}")
+    } }
+    finish_text(match body(input) {
+        .Ok(output) => Result<str, E>.Ok(std.json.encode(output))
+        .Err(e) => .Err(e)
     })
 }

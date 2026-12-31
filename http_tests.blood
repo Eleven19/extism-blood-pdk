@@ -46,3 +46,26 @@ test "JSON requests and answers" {
 test "a body that is not the expected JSON does not decode" {
     assert (try HttpResponse { status: 200, body: [123] }.json<Note>()).is_err()
 }
+
+test "encode_request_head keeps only the last value of a repeated header" {
+    let head = encode_request_head(HttpRequest {
+        url: "https://a.test/items"
+        method: "POST"
+        headers: [("x-a", "first"), ("content-type", "text/plain"), ("x-a", "second")]
+    })
+    assert head.finish() == "{\"url\":\"https://a.test/items\",\"method\":\"POST\",\"headers\":{\"content-type\":\"text/plain\",\"x-a\":\"second\"}}"
+}
+
+test "parse_response_headers decodes valid objects and ignores malformed JSON" {
+    let response = HttpResponse {
+        status: 200
+        headers: parse_response_headers("{\"content-type\":\"text/plain\",\"x-id\":\"7\"}")
+    }
+    assert response.headers.len() == 2
+    assert response.header("content-type") == Option.Some("text/plain")
+    assert response.header("x-id") == Option.Some("7")
+    assert parse_response_headers("{}") == []
+    assert parse_response_headers("[]") == []
+    assert parse_response_headers("{\"a\":\"1\",\"b\":2}") == []
+    assert parse_response_headers("{\"a\":\"1\"} trailing") == []
+}

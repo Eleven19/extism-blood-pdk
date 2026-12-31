@@ -14,9 +14,9 @@ pub service Vars {
 
 /// The variables that the Extism host keeps.
 pub layer Vars.Extism: Vars needs { Kernel } {
-    fn get(key: str) -> Option<Vec<u8>> { take_block(Kernel.var_get(std.bytes.of_str(key))) }
-    fn set(key: str, value: [u8]) { Kernel.var_set(std.bytes.of_str(key), value) }
-    fn remove(key: str) { Kernel.var_set(std.bytes.of_str(key), []) }
+    fn get(key: str) -> Option<Vec<u8>> { take_block(Kernel.var_get(key)) }
+    fn set(key: str, value: [u8]) { Kernel.var_set(key, value) }
+    fn remove(key: str) { Kernel.var_set(key, []) }
 }
 
 /// Variables in memory, for native tests. There are none at the start.
@@ -24,11 +24,9 @@ pub layer Vars.Memory: Vars {
     let state: std.sync.Shared<std.sync.Mutex<Map<str, Vec<u8>>>> =
         std.sync.Shared.new_mutex<Map<str, Vec<u8>>>(Map.new<str, Vec<u8>>())
     fn get(key: str) -> Option<Vec<u8>> {
-        let value: Option<Vec<u8>> = .None
-        std.sync.Shared.with_mutex<Map<str, Vec<u8>>, ()>(state, { mut vars =>
-            value = vars.get_cloned(key)
+        std.sync.Shared.with_mutex<Map<str, Vec<u8>>, Option<Vec<u8>>>(state, { mut vars =>
+            vars.get_cloned(key)
         })
-        value
     }
     fn set(key: str, value: [u8]) {
         std.sync.Shared.with_mutex<Map<str, Vec<u8>>, ()>(state, { mut vars =>
@@ -45,13 +43,13 @@ pub layer Vars.Memory: Vars {
 /// The value of `key` as text, or `Malformed` at the first byte that is not UTF-8.
 pub fn Vars.get_text(key: str) -> Option<str> needs { Vars } fails { std.Malformed } {
     match Vars.get(key) {
-        .Some(bytes) => .Some(std.text.from_utf8(bytes)?)
+        .Some(bytes) => .Some(std.Vec.into_str(move bytes)?)
         .None => .None
     }
 }
 
 /// Sets the value of `key` to `text`. Empty text removes the variable, as in [[Vars.set]].
-pub fn Vars.set_text(key: str, text: str) needs { Vars } { Vars.set(key, std.bytes.of_str(text)) }
+pub fn Vars.set_text(key: str, text: str) needs { Vars } { Vars.set(key, text) }
 
 /// The value of `key`, decoded from JSON, or `Bad` if it does not decode to `T`.
 pub fn Vars.get_json<T: std.Json>(key: str) -> Option<T> needs { Vars } fails { std.json.Bad } {
