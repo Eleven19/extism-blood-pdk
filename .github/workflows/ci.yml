@@ -72,8 +72,10 @@ jobs:
           cd "$RUNNER_TEMP"
           curl -fsSL --retry 3 --retry-all-errors "https://github.com/llvm/llvm-project/releases/download/llvmorg-$VERSION/LLVM-$VERSION-win64.exe" \
             -o llvm.exe
-          echo "$SHA256  llvm.exe" | shasum -a 256 -c -
+          echo "$SHA256  llvm.exe" | sha256sum -c -
           7z x llvm.exe -ollvm bin/clang.exe bin/lld-link.exe bin/wasm-ld.exe lib/clang
+          # The next steps use shasum. Git Bash has it, but not on PATH.
+          cygpath -w /usr/bin/core_perl >> "$GITHUB_PATH"
           echo "$RUNNER_TEMP/llvm/bin" >> "$GITHUB_PATH"
           echo "BLOOD_CC=$RUNNER_TEMP/llvm/bin/clang.exe" >> "$GITHUB_ENV"
           echo "BLOOD_WASM_LD=$RUNNER_TEMP/llvm/bin/wasm-ld.exe" >> "$GITHUB_ENV"
