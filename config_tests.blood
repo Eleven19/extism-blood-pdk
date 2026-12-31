@@ -7,8 +7,8 @@ test "Config.Fixed returns the value of a key" {
     }
 }
 
-test "a key without a value, or with an empty value, gives none" {
-    provide { Config.Fixed([("empty", "")]) } {
+test "a key without a value, an empty value, or an empty key gives none" {
+    provide { Config.Fixed([("empty", ""), ("", "ignored")]) } {
         assert Config.get("missing").is_none()
         assert Config.get("empty").is_none()
         assert Config.get("").is_none()

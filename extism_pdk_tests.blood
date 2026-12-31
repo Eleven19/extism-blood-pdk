@@ -21,9 +21,10 @@ test "fail_with sets the error and returns a failure code" {
     }
 }
 
-test "log keeps the level, the text and the order" {
+test "log keeps the level, the text and the order, and skips empty messages" {
     provide { Host.Capture("") } {
         Host.log(.Info, "start")
+        Host.log(.Warn, "")
         Host.log(.Error, "stop")
         let lines = Captured.log_lines()
         assert lines.len() == 2
@@ -115,5 +116,34 @@ test "run_bytes reports the failure of the body" {
     provide { Host.Capture("ab") } {
         assert run_bytes({ _bytes => Result<Vec<u8>, str>.Err("no image") }) == 1
         assert Captured.last_error() == Option.Some("no image")
+    }
+}
+
+test "run_text rejects input that is not UTF-8, and does not call the body" {
+    provide { Host.Capture([0xffu8, 0xfeu8]) } {
+        let calls: u64 = 0
+        assert run_text({ name => { calls += 1; try greeting(name) } }) == 1
+        assert calls == 0
+        assert Captured.last_error() == Option.Some("the input is not UTF-8")
+    }
+}
+
+test "run_json rejects input that is not UTF-8, and does not call the body" {
+    let bad: Vec<u8> = [0x7b, 0x22, 0x6e, 0x61, 0x6d, 0x65, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d]
+    provide { Host.Capture(bad) } {
+        let calls: u64 = 0
+        assert run_json({ request => { calls += 1; try reply(request) } }) == 1
+        assert calls == 0
+        assert Captured.last_error() == Option.Some("the input is not UTF-8")
+    }
+}
+
+test "run_bytes accepts binary bytes from Host.Capture" {
+    provide { Host.Capture([0xffu8, 0x00u8]) } {
+        assert run_bytes({ bytes =>
+            assert bytes == [0xffu8, 0x00u8]
+            Result<Vec<u8>, str>.Ok([0x6fu8, 0x6bu8])
+        }) == 0
+        assert Captured.output_text()? == "ok"
     }
 }

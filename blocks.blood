@@ -12,19 +12,22 @@ pub fn store_block(bytes: [u8]) -> u64 needs { Kernel } { Kernel.block_store(byt
 pub fn take_block(block: u64) -> Option<Vec<u8>> needs { Kernel } {
     let length = Kernel.block_length(block)
     if length == 0 { return .None }
-    let bytes = Vec.filled<u8>(length, 0)
+    let bytes = Vec.zeroed_u8(length)
     Kernel.block_read(block, mut bytes)
     Kernel.block_free(block)
     .Some(bytes)
 }
 
 /// Copies `text` into a new block, as [[store_block]] does for bytes.
-pub fn store_text(text: str) -> u64 needs { Kernel } { store_block(std.bytes.of_str(text)) }
+pub fn store_text(text: str) -> u64 needs { Kernel } { store_block(text) }
 
 /// Copies text that the host returned, and frees its block. An empty block is empty text, and bytes
 /// that are not UTF-8 become U+FFFD.
 pub fn take_text(block: u64) -> str needs { Kernel } {
-    std.text.from_utf8_lossy(take_block(block) ?? Vec.new<u8>())
+    match take_block(block) {
+        .Some(bytes) => std.Vec.into_str_lossy(move bytes)
+        .None => ""
+    }
 }
 
 /// Frees a block that [[store_block]] or [[store_text]] made.

@@ -12,8 +12,8 @@ pub service Config {
 pub layer Config.Extism: Config needs { Kernel } {
     fn get(key: str) -> Option<str> {
         if key.is_empty() { return .None }
-        match take_block(Kernel.config_get(std.bytes.of_str(key))) {
-            .Some(bytes) => .Some(std.text.from_utf8_lossy(bytes))
+        match take_block(Kernel.config_get(key)) {
+            .Some(bytes) => .Some(std.Vec.into_str_lossy(move bytes))
             .None => .None
         }
     }
@@ -22,6 +22,7 @@ pub layer Config.Extism: Config needs { Kernel } {
 /// A config with these values, for native tests.
 pub layer Config.Fixed(values: [(str, str)]): Config {
     fn get(key: str) -> Option<str> {
+        if key.is_empty() { return .None }
         for (name, value) in values {
             if name == key && !value.is_empty() { return .Some(value.clone()) }
         }

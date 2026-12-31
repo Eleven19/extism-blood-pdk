@@ -14,6 +14,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - The package is pinned to Blood 0.0.28. No code changed. Version 0.3.0 also works with Blood 0.0.28.
+- Fewer allocations and copies across host, config, variable, HTTP and block calls, and fewer empty
+  calls into the Extism kernel.
+- `Host.Capture` accepts bytes as well as text and skips empty log messages, and `Config.Fixed`
+  ignores an empty key, to match the Extism host.
 
 ## [0.3.0] - 2026-12-30
 
