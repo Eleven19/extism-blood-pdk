@@ -29,3 +29,11 @@ test "each page has its own address" {
     let slugs = Set.new<str>()
     for section in sections() { for page in section.pages { assert slugs.insert(page.slug.clone()) } }
 }
+
+test "shell includes the light, dark and system theme switcher" {
+    let page = missing_page("/pdk").into_str()
+    assert page.contains("data-theme-set=\"light\"")
+    assert page.contains("data-theme-set=\"dark\"")
+    assert page.contains("data-theme-set=\"system\"")
+    assert page.contains("localStorage.getItem(\"theme\")")
+}

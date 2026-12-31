@@ -23,6 +23,7 @@ priv fn shell(meta: Meta, base: str, content: html.Html) -> html.Html {
     <title>${meta.title}</title>
     <meta name="description" content="${meta.summary}">
     <meta name="color-scheme" content="light dark">
+    <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
     <link rel="icon" href="$base/icon.svg" type="image/svg+xml">
     <link rel="alternate" type="text/plain" title="LLMs index" href="$base/llms.txt">
     $markdown_link
@@ -38,6 +39,11 @@ priv fn shell(meta: Meta, base: str, content: html.Html) -> html.Html {
     <a href="$base/start/">Start</a>
     <a href="$base/reference/">Reference</a>
     <a href="$REPOSITORY">GitHub</a>
+    <div class="theme" role="group" aria-label="Color theme">
+    <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
+    <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+    <button type="button" data-theme-set="system" aria-pressed="true">System</button>
+    </div>
     </nav>
     </header>
     <details class="menu"><summary>All pages</summary>${page_list(meta.slug, base)}</details>
