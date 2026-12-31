@@ -14,6 +14,7 @@ priv fn problem(text: str) -> Option<str> {
 
 test "accepts links that go somewhere" {
     assert problem("<a href=\"/pdk/\">a</a> <a href=\"/pdk/config/\">b</a> <a href=\"/pdk/config/#read\">c</a>") == Option.None
+    assert problem("<a href=\"/pdk/config/?v=1234abcd\">d</a>") == Option.None
     assert problem("<p id=\"top\"></p> <a href=\"#top\">a</a> <a href=\"https://a.test/x\">b</a>") == Option.None
 }
 
@@ -30,10 +31,20 @@ test "each page has its own address" {
     for section in sections() { for page in section.pages { assert slugs.insert(page.slug.clone()) } }
 }
 
-test "shell includes the light, dark and system theme switcher" {
-    let page = missing_page("/pdk").into_str()
+test "shell includes the light, dark and system theme switcher with inline SVG stroke attrs" {
+    let page = missing_page("/pdk", Assets { style: "aaaa1111", script: "bbbb2222" }).into_str()
     assert page.contains("data-theme-set=\"light\" aria-pressed=\"false\" aria-label=\"Light theme\"")
     assert page.contains("data-theme-set=\"dark\" aria-pressed=\"false\" aria-label=\"Dark theme\"")
     assert page.contains("data-theme-set=\"system\" aria-pressed=\"true\" aria-label=\"System theme\"")
+    assert page.contains("fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"")
+    assert page.contains("href=\"/pdk/style.css?v=aaaa1111\"")
+    assert page.contains("src=\"/pdk/demo.js?v=bbbb2222\"")
     assert page.contains("localStorage.getItem(\"theme\")")
+}
+
+test "asset_version returns an 8-character lowercase hex hash" {
+    let tag = asset_version("body { color: red; }")
+    assert tag.len() == 8
+    assert tag == asset_version("body { color: red; }")
+    assert tag != asset_version("body { color: blue; }")
 }

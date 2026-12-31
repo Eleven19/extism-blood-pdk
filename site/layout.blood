@@ -9,11 +9,23 @@ priv struct Meta {
     priv slug: str = ""
 }
 
+/// Cache-busting version tags for static assets.
+pub struct Assets {
+    pub style: str = ""
+    pub script: str = ""
+}
+
+priv fn versioned(path: str, tag: str) -> str {
+    if tag.is_empty() { path.clone() } else { "$path?v=$tag" }
+}
+
 /// A complete page.
-priv fn shell(meta: Meta, base: str, content: html.Html) -> html.Html {
+priv fn shell(meta: Meta, base: str, assets: Assets, content: html.Html) -> html.Html {
     let markdown_link = html.when(!meta.slug.is_empty(), { =>
         html"<link rel=\"alternate\" type=\"text/markdown\" href=\"$base/${meta.slug}.md\">"
     })
+    let style_href = versioned("$base/style.css", assets.style)
+    let script_src = versioned("$base/demo.js", assets.script)
     html"""
     <!DOCTYPE html>
     <html lang="en">
@@ -28,8 +40,8 @@ priv fn shell(meta: Meta, base: str, content: html.Html) -> html.Html {
     <link rel="alternate" type="text/plain" title="LLMs index" href="$base/llms.txt">
     $markdown_link
     <link rel="preload" href="$base/next.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="$base/style.css">
-    <script type="module" src="$base/demo.js"></script>
+    <link rel="stylesheet" href="$style_href">
+    <script type="module" src="$script_src"></script>
     </head>
     <body>
     <a class="skip" href="#content">Skip to the content</a>
@@ -40,9 +52,9 @@ priv fn shell(meta: Meta, base: str, content: html.Html) -> html.Html {
     <a href="$base/reference/">Reference</a>
     <a href="$REPOSITORY">GitHub</a>
     <div class="theme" role="group" aria-label="Color theme">
-    <button type="button" data-theme-set="light" aria-pressed="false" aria-label="Light theme" title="Light"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/></svg></button>
-    <button type="button" data-theme-set="dark" aria-pressed="false" aria-label="Dark theme" title="Dark"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M13.5 9.8A5.5 5.5 0 0 1 6.2 2.5a5.5 5.5 0 1 0 7.3 7.3z"/></svg></button>
-    <button type="button" data-theme-set="system" aria-pressed="true" aria-label="System theme" title="System"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="8.5" rx="1.5"/><path d="M5.5 13.5h5M8 11v2.5"/></svg></button>
+    <button type="button" data-theme-set="light" aria-pressed="false" aria-label="Light theme" title="Light"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/></svg></button>
+    <button type="button" data-theme-set="dark" aria-pressed="false" aria-label="Dark theme" title="Dark"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 9.8A5.5 5.5 0 0 1 6.2 2.5a5.5 5.5 0 1 0 7.3 7.3z"/></svg></button>
+    <button type="button" data-theme-set="system" aria-pressed="true" aria-label="System theme" title="System"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="8.5" rx="1.5"/><path d="M5.5 13.5h5M8 11v2.5"/></svg></button>
     </div>
     </nav>
     </header>
@@ -71,7 +83,7 @@ priv fn page_list(current: str, base: str) -> html.Html {
 }
 
 /// A page of the guide, with the page before it and the page after it.
-pub fn guide_page(page: Page, body: Body, before: Option<Page>, after: Option<Page>, base: str) -> html.Html {
+pub fn guide_page(page: Page, body: Body, before: Option<Page>, after: Option<Page>, base: str, assets: Assets = Assets {}) -> html.Html {
     let contents = html.each(body.headings, { heading =>
         let text = html.Html.raw_trusted(heading.text.clone())
         html"<li class=\"level-${heading.level}\"><a href=\"#${heading.id}\">$text</a></li>"
@@ -91,21 +103,21 @@ pub fn guide_page(page: Page, body: Body, before: Option<Page>, after: Option<Pa
         </div>
         """
     let title = "${page.title} | extism-blood-pdk"
-    shell(Meta { title, summary: page.summary.clone(), slug: page.slug.clone() }, base, content)
+    shell(Meta { title, summary: page.summary.clone(), slug: page.slug.clone() }, base, assets, content)
 }
 
 /// The page for an address that does not exist.
-pub fn missing_page(base: str) -> html.Html {
+pub fn missing_page(base: str, assets: Assets = Assets {}) -> html.Html {
     let content = html"""
         <main id="content" class="missing"><h1>There is no page here</h1>
         <p>The address is wrong, or the page has a new name. These are all the pages.</p>
         ${page_list("", base)}</main>
         """
-    shell(Meta { title: "No such page | extism-blood-pdk", summary: "There is no page at this address." }, base, content)
+    shell(Meta { title: "No such page | extism-blood-pdk", summary: "There is no page at this address." }, base, assets, content)
 }
 
 /// The home page. Its code comes from the example that it runs.
-pub fn home_page(root: str, base: str) -> html.Html needs { std.sys.Fs } fails { Broken } {
+pub fn home_page(root: str, base: str, assets: Assets = Assets {}) -> html.Html needs { std.sys.Fs } fails { Broken } {
     let code = html.Html.raw_trusted(highlight(code_of("examples/greet/greet.blood#greeting,run,greet", "home", root)?, "blood"))
     let routes = html.each(sections(), { section =>
         let links = html.each(section.pages, { page =>
@@ -158,5 +170,5 @@ pub fn home_page(root: str, base: str) -> html.Html needs { std.sys.Fs } fails {
         </main>
         """
     let summary = "A plug-in development kit for Extism, in the Blood language."
-    shell(Meta { title: "Write Extism plug-ins in Blood", summary }, base, content)
+    shell(Meta { title: "Write Extism plug-ins in Blood", summary }, base, assets, content)
 }
