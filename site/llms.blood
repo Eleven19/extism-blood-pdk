@@ -1,0 +1,87 @@
+/// Plain Markdown pages, `llms.txt` and `llms-full.txt` for AI agents.
+namespace site
+
+/// An index of the site in the llms.txt format.
+pub fn llms_index(version: str, base: str) -> str {
+    let out = "# extism-blood-pdk\n\n"
+    out.push("> An Extism plug-in development kit (PDK) for the Blood language (version $version, pinned to Blood 0.0.28). Write WebAssembly plug-ins in Blood, and test them as native code without a host.\n\n")
+    out.push("Every guide and the API reference is available as plain Markdown below, with code examples included. For the complete documentation in one file, read [llms-full.txt]($base/llms-full.txt).\n")
+    for section in sections() {
+        out.push("\n## ${section.title}\n\n")
+        for page in section.pages {
+            out.push("- [${page.title}]($base/${page.slug}.md): ${page.summary}\n")
+        }
+    }
+    out.push("\n## Optional\n\n")
+    out.push("- [Complete documentation]($base/llms-full.txt): All guides, examples, API reference, troubleshooting and changelog in one Markdown file.\n")
+    out.push("- [Source repository]($REPOSITORY): Code, examples and issue tracker on GitHub.\n")
+    out
+}
+
+/// All documentation pages combined into one Markdown file.
+pub fn llms_full(version: str, pages: [(Page, str)]) -> str {
+    let out = "# extism-blood-pdk (v$version)\n\n"
+    out.push("> Complete documentation for extism-blood-pdk, an Extism plug-in development kit for Blood 0.0.28.\n")
+    for (_page, markdown) in pages {
+        out.push("\n---\n\n")
+        out.push(markdown.trim())
+        out.push("\n")
+    }
+    out
+}
+
+/// Turns expanded page Markdown (after [[include_code]]) into clean standalone Markdown for
+/// `<slug>.md` and `llms-full.txt`.
+///
+/// Strips `//@` captions and snippet file targets from code fences, replaces interactive `demo`
+/// blocks with a note, and replaces `diagram` blocks with their text description.
+pub fn clean_markdown(markdown: str, page: str) -> str fails { Broken } {
+    let out: Vec<str> = []
+    let lines = markdown.lines()
+    let i: u64 = 0
+    while i < lines.len() {
+        let line = lines[i]
+        if line == "```demo" {
+            let name = ""
+            i += 1
+            while i < lines.len() && lines[i] != "```" {
+                if name.is_empty() { name = lines[i].trim() }
+                i += 1
+            }
+            if i < lines.len() { i += 1 }
+            out.push("> Interactive demo: open the web page to run `examples/$name` live in the browser.")
+            continue
+        }
+        if line == "```diagram" {
+            let name = ""
+            i += 1
+            while i < lines.len() && lines[i] != "```" {
+                if name.is_empty() { name = lines[i].trim() }
+                i += 1
+            }
+            if i < lines.len() { i += 1 }
+            let summary = diagram_summary(name) ?? {
+                fail Broken { page: page.clone(), problem: "unknown diagram $name" }
+            }
+            out.push("> Diagram: $summary")
+            continue
+        }
+        if line.starts_with("//@ ") {
+            i += 1
+            continue
+        }
+        if line.starts_with("```") {
+            let parts = std.text.split_once(line, " ") catch { std.NotFound { .. } => {
+                out.push(line.clone())
+                i += 1
+                continue
+            } }
+            out.push(parts.before.clone())
+            i += 1
+            continue
+        }
+        out.push(line.clone())
+        i += 1
+    }
+    std.text.join(out, "\n")
+}

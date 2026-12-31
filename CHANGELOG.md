@@ -4,6 +4,12 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `llms.txt`, `llms-full.txt` and per-page Markdown files (`<slug>.md`) on the documentation site,
+  so AI agents can read the guides and API reference as plain Markdown.
+- Inline SVG diagrams across the documentation guides, styled for light and dark mode.
+
 ## [0.3.1] - 2026-12-31
 
 This release moves to Blood 0.0.28, reduces allocations and copies, adds Windows x86-64 CI and

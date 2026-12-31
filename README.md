@@ -317,6 +317,10 @@ cd site && blood check && blood lint && blood test
   ```` ```blood docs/snippets/services.blood#best ````, and leave it empty. After `#` are the names of the
   functions, types or tests, with a comma between them.
 - The API reference comes from the `///` comments of the package.
+- A `diagram` block puts an inline SVG diagram from [`site/diagrams.blood`](site/diagrams.blood) into
+  the page, and uses its text summary in Markdown exports.
+- The build writes `llms.txt`, `llms-full.txt`, and a `<slug>.md` file for each page, so AI agents
+  can read the documentation as plain Markdown.
 - The build stops if a link goes to a page or a heading that does not exist.
 
 On Windows, run the scripts in Git Bash.

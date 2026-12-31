@@ -2,6 +2,10 @@
 
 A plug-in cannot open a connection. It asks the host to send a request, and the host decides.
 
+```diagram
+http-flow
+```
+
 ```blood docs/snippets/services.blood#page
 ```
 

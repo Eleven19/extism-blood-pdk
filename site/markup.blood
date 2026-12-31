@@ -121,6 +121,7 @@ priv fn code_block(block: str, base: str) -> str {
     let language = std.text.strip_prefix(class, "language-") ?? ""
     let code = html.decode_entities(parts.after)
     if language == "demo" { return demo(code.trim(), base).into_str() }
+    if language == "diagram" { return diagram_html(code.trim()) ?? block.clone() }
     let caption = ""
     let source = code.clone()
     if code.starts_with("//@ ") {

@@ -1,0 +1,71 @@
+namespace site
+
+test "llms_index lists every section, page and llms-full.txt" {
+    let index = llms_index("0.3.1", "/extism-blood-pdk")
+    assert index.starts_with("# extism-blood-pdk\n\n> ")
+    assert index.contains("version 0.3.1")
+    assert index.contains("[llms-full.txt](/extism-blood-pdk/llms-full.txt)")
+    for section in sections() {
+        assert index.contains("## ${section.title}")
+        for page in section.pages {
+            assert index.contains("[${page.title}](/extism-blood-pdk/${page.slug}.md): ${page.summary}")
+        }
+    }
+}
+
+test "llms_full joins pages in order" {
+    let first = Page { slug: "a", title: "A", summary: "First." }
+    let second = Page { slug: "b", title: "B", summary: "Second." }
+    let full = llms_full("0.3.1", [(first, "# A\n\nOne."), (second, "# B\n\nTwo.")])
+    assert full.starts_with("# extism-blood-pdk (v0.3.1)")
+    assert full.contains("---\n\n# A\n\nOne.\n\n---\n\n# B\n\nTwo.\n")
+}
+
+test "clean_markdown strips snippet metadata and replaces demo and diagram blocks" {
+    let raw = "# Guide\n\n```blood docs/snippets/a.blood#fn1\n//@ docs/snippets/a.blood#fn1\nfn fn1() {}\n```\n\n```demo\ngreet\n```\n\n```diagram\nhttp-flow\n```\n"
+    let clean = clean_markdown(raw, "guide")?
+    assert clean.contains("```blood\nfn fn1() {}\n```")
+    assert !clean.contains("//@")
+    assert !clean.contains("docs/snippets/a.blood")
+    assert !clean.contains("```demo")
+    assert !clean.contains("```diagram")
+    assert clean.contains("Interactive demo:")
+    assert clean.contains("> Diagram:")
+}
+
+test "clean_markdown refuses an unknown diagram" {
+    assert (try clean_markdown("```diagram\nno-such-diagram\n```\n", "guide")).is_err()
+}
+
+test "render turns diagram blocks into accessible inline SVGs" {
+    let body = render("## Flow\n\n```diagram\nblocks-memory\n```\n", "/pdk")
+    assert body.html.contains("<figure class=\"diagram\">")
+    assert body.html.contains("<svg viewBox=\"0 0 720 ")
+    assert body.html.contains("role=\"img\"")
+    assert body.html.contains("<figcaption>")
+}
+
+test "check_links validates links inside llms.txt" {
+    let ok_files = [
+        File { path: "start.md", media_type: "text/markdown; charset=utf-8", bytes: std.bytes.of_str("# Start") }
+        File { path: "llms.txt", media_type: "text/plain; charset=utf-8", bytes: std.bytes.of_str("- [Start](/pdk/start.md)\n") }
+    ]
+    check_links(ok_files, "/pdk")?
+
+    let bad_files = [
+        File { path: "llms.txt", media_type: "text/plain; charset=utf-8", bytes: std.bytes.of_str("- [Missing](/pdk/missing.md)\n") }
+    ]
+    assert (try check_links(bad_files, "/pdk")).is_err()
+}
+
+test "App.Files serves llms.txt and markdown pages with expected content types" {
+    let files = Map.new<str, File>()
+    files.insert("llms.txt", File { path: "llms.txt", media_type: "text/plain; charset=utf-8", bytes: std.bytes.of_str("# index") })
+    files.insert("start.md", File { path: "start.md", media_type: "text/markdown; charset=utf-8", bytes: std.bytes.of_str("# start") })
+    provide { App.Files(files, "/pdk") } {
+        let llms = http.call(.Get, "/pdk/llms.txt")
+        assert llms.status == 200 && llms.content_type == "text/plain; charset=utf-8"
+        let md_page = http.call(.Get, "/pdk/start.md")
+        assert md_page.status == 200 && md_page.content_type == "text/markdown; charset=utf-8"
+    }
+}

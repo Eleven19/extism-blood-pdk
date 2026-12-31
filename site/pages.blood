@@ -77,15 +77,22 @@ pub fn site_files(root: str, base: str) -> Vec<File> needs { std.sys.Fs } fails 
     files.push(html_file("404.html", missing_page(base)))
     let version = package_version(root)?
     let pages: Vec<Page> = []
+    let markdown_pages: Vec<(Page, str)> = []
     for section in sections() { for page in section.pages { pages.push(page.clone()) } }
     for i in 0..pages.len() {
         let page = pages[i].clone()
         let text = page_text(page.slug, root)?.replace("{version}", version)
-        let body = render(include_code(text, page.slug, root)?, base)
+        let expanded = include_code(text, page.slug, root)?
+        let plain = clean_markdown(expanded, page.slug)?
+        let body = render(expanded, base)
         let before: Option<Page> = if i > 0 { Option.Some(pages[i - 1].clone()) } else { .None }
         let after: Option<Page> = if i + 1 < pages.len() { Option.Some(pages[i + 1].clone()) } else { .None }
         files.push(html_file("${page.slug}/index.html", guide_page(page, body, before, after, base)))
+        files.push(text_file("${page.slug}.md", "text/markdown; charset=utf-8", plain))
+        markdown_pages.push((page, plain))
     }
+    files.push(text_file("llms.txt", "text/plain; charset=utf-8", llms_index(version, base)))
+    files.push(text_file("llms-full.txt", "text/plain; charset=utf-8", llms_full(version, markdown_pages)))
     for (name, media_type) in static_files() {
         let bytes = read(std.path.join(root, "site/static/$name"))?
         files.push(File { path: name.clone(), media_type: media_type.clone(), bytes })
@@ -98,7 +105,11 @@ pub fn site_files(root: str, base: str) -> Vec<File> needs { std.sys.Fs } fails 
 }
 
 priv fn html_file(path: str, move page: html.Html) -> File {
-    File { path: path.clone(), media_type: "text/html; charset=utf-8", bytes: std.bytes.of_str(page.into_str()) }
+    text_file(path, "text/html; charset=utf-8", page.into_str())
+}
+
+priv fn text_file(path: str, media_type: str, text: str) -> File {
+    File { path: path.clone(), media_type: media_type.clone(), bytes: std.bytes.of_str(text) }
 }
 
 priv fn read(path: str) -> Vec<u8> needs { std.sys.Fs } fails { Broken } {
@@ -143,6 +154,20 @@ pub fn check_links(files: [File], base: str) fails { Broken } {
         }
     }
     for file in files {
+        if file.path == "llms.txt" {
+            let text = std.text.from_utf8_lossy(file.bytes)
+            let from: u64 = 0
+            while true {
+                let at = text.find_from("](", from) ?? break
+                let start = at + 2
+                let end = text.find_from(")", start) ?? break
+                let href = text[start..end].clone()
+                from = end
+                if href.contains("://") || goes_somewhere(href, file.path, base, texts) { continue }
+                fail Broken { page: file.path.clone(), problem: "the link $href goes nowhere" }
+            }
+            continue
+        }
         if !file.path.ends_with(".html") { continue }
         let text = texts.get(file.path) ?? ""
         for attribute in [" href=\"", " src=\"", " data-module=\""] {
