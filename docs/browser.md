@@ -7,6 +7,10 @@ no server program. Any server that sends static files is sufficient, such as Git
 2.0.0-rc13, with version 0.3.0 or later of this package. With an older version of this package, a config value or a
 variable that does not exist can look like one byte.
 
+```diagram
+browser-architecture
+```
+
 ## Make the page
 
 This page calls the plug-in of [Start a plug-in](start.md). Put these two files and `greet.wasm` in one directory.

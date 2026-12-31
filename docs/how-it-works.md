@@ -25,6 +25,10 @@ Names such as `config_get` belong to the Extism kernel. You do not use them. The
 Two WebAssembly modules cannot read the memory of each other. Thus the host has a third memory, and both sides copy data
 through it. A piece of that memory is a block, and its offset is a number that a function can take and return.
 
+```diagram
+blocks-memory
+```
+
 Somebody must free each block. This package follows the rules of Extism:
 
 | Block | Who frees it |
@@ -40,6 +44,10 @@ You see blocks only if you [call host functions of your own](host-functions.md#m
 ## Layers
 
 The package has three levels:
+
+```diagram
+three-layers
+```
 
 1. `Host`, `Config`, `Vars` and `Http` are services. Your code uses these.
 2. The `Extism` layers do the work of each service with blocks and kernel functions.

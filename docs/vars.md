@@ -13,6 +13,10 @@ Its work is in one function:
 ```blood examples/count/count.blood#next
 ```
 
+```diagram
+vars-lifetime
+```
+
 ## Select a type
 
 | You keep | Read | Write |

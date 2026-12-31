@@ -9,6 +9,10 @@ this work for you.
 | [`run_json`](reference.md#run_json) | A type that derives `std.Json` | A type that derives `std.Json` |
 | [`run_bytes`](reference.md#run_bytes) | `[u8]` | `Vec<u8>` |
 
+```diagram
+call-lifecycle
+```
+
 ## Take and return JSON
 
 Derive `std.Json` for the types of the input and the output:

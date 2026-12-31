@@ -1,0 +1,359 @@
+/// Inline SVG diagrams for the guides, using the site's light and dark theme variables.
+namespace site
+
+/// One diagram: its SVG markup, figure caption, and plain-text summary for Markdown and `llms.txt`.
+priv struct Diagram {
+    priv title: str
+    priv summary: str
+    priv caption: str
+    priv height: u64
+    priv body: str
+}
+
+/// Renders the named diagram as an HTML `<figure>`, or `.None` if the name is unknown.
+pub fn diagram_html(name: str) -> Option<str> {
+    let d = find_diagram(name)?
+    let id = "diag-$name"
+    let title = html.escape_text(d.title)
+    let desc = html.escape_text(d.summary)
+    let caption = html.escape_text(d.caption)
+    .Some("""
+<figure class="diagram"><svg viewBox="0 0 720 ${d.height}" role="img" aria-labelledby="$id-title $id-desc"><title id="$id-title">$title</title><desc id="$id-desc">$desc</desc><defs><marker id="$id-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L9 5L0 9z" class="da"/></marker><marker id="$id-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L9 5L0 9z" class="db"/></marker><marker id="$id-i" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L9 5L0 9z" fill="var(--ink)"/></marker></defs>${d.body}</svg><figcaption>$caption</figcaption></figure>
+""".trim())
+}
+
+/// Plain-text summary of the named diagram, for `.md` pages and `llms-full.txt`.
+pub fn diagram_summary(name: str) -> Option<str> {
+    find_diagram(name).map({ move d => d.summary })
+}
+
+priv fn find_diagram(name: str) -> Option<Diagram> {
+    match name {
+        "services-layers" => .Some(services_layers())
+        "blocks-memory" => .Some(blocks_memory())
+        "three-layers" => .Some(three_layers())
+        "call-lifecycle" => .Some(call_lifecycle())
+        "host-fn-roundtrip" => .Some(host_fn_roundtrip())
+        "http-flow" => .Some(http_flow())
+        "vars-lifetime" => .Some(vars_lifetime())
+        "native-vs-wasm" => .Some(native_vs_wasm())
+        "browser-architecture" => .Some(browser_architecture())
+        _ => .None
+    }
+}
+
+priv fn services_layers() -> Diagram {
+    let m = "diag-services-layers"
+    Diagram {
+        title: "Same plug-in function, two sets of layers"
+        summary: "Your plug-in function declares needs { Host, Config }. In WebAssembly, provide { Live } connects it to Host.Extism, Config.Extism, Kernel (shim.c) and the Extism host. In blood test, provide { Host.Capture, Config.Fixed } connects the same function to stand-ins in memory with no WebAssembly or host."
+        caption: "One plug-in function runs against Live in WebAssembly, or against in-memory stand-ins in blood test."
+        height: 296
+        body: """
+        <rect x="170" y="16" width="380" height="62" rx="8" class="box-ask"/>
+        <text x="360" y="42" text-anchor="middle" font-size="14" font-weight="700" class="dm">greeting(name: str)</text>
+        <text x="360" y="63" text-anchor="middle" font-size="12" class="dm da">needs { Host, Config }</text>
+        <path d="M270 78 L183 122" class="line-ask" marker-end="url(#$m-a)"/>
+        <path d="M450 78 L537 122" class="line-ink" marker-end="url(#$m-i)"/>
+        <rect x="24" y="126" width="318" height="154" rx="8" class="box-card"/>
+        <text x="183" y="149" text-anchor="middle" font-size="13.5" font-weight="700">In WebAssembly</text>
+        <text x="183" y="168" text-anchor="middle" font-size="11.5" class="dm dq">provide { Live }</text>
+        <rect x="44" y="180" width="278" height="34" rx="6" class="box-ask"/>
+        <text x="183" y="201" text-anchor="middle" font-size="12" class="dm">Host.Extism, Config.Extism</text>
+        <path d="M183 214 L183 230" class="line-ask" marker-end="url(#$m-a)"/>
+        <rect x="44" y="232" width="278" height="34" rx="6" class="box-ans"/>
+        <text x="183" y="253" text-anchor="middle" font-size="12" class="dm db">Kernel (shim.c) -&gt; Extism host</text>
+        <rect x="378" y="126" width="318" height="154" rx="8" class="box-card"/>
+        <text x="537" y="149" text-anchor="middle" font-size="13.5" font-weight="700">In blood test</text>
+        <text x="537" y="168" text-anchor="middle" font-size="11" class="dm dq">provide { Host.Capture, Config.Fixed }</text>
+        <rect x="398" y="180" width="278" height="34" rx="6" class="box-mid"/>
+        <text x="537" y="201" text-anchor="middle" font-size="12.5">Stand-ins in memory</text>
+        <path d="M537 214 L537 230" class="line-ink" marker-end="url(#$m-i)"/>
+        <rect x="398" y="232" width="278" height="34" rx="6" class="box-mid"/>
+        <text x="537" y="253" text-anchor="middle" font-size="12" class="dq">Native binary (no Wasm, no host)</text>
+        """
+    }
+}
+
+priv fn blocks_memory() -> Diagram {
+    let m = "diag-blocks-memory"
+    Diagram {
+        title: "Three memories: plug-in, kernel and host"
+        summary: "A WebAssembly plug-in and its host cannot read each other's memory directly. Both copy bytes through Extism kernel memory, where each piece of data is a block identified by a u64 offset. shim.c copies eight bytes at a time with store_u64 and load_u64."
+        caption: "Plug-in memory and host memory stay isolated. Data crosses through blocks in the Extism kernel."
+        height: 258
+        body: """
+        <rect x="18" y="20" width="200" height="218" rx="8" class="box-ask"/>
+        <text x="118" y="45" text-anchor="middle" font-size="13.5" font-weight="700" class="da">Plug-in memory</text>
+        <text x="118" y="63" text-anchor="middle" font-size="11" class="dq">WebAssembly linear memory</text>
+        <rect x="36" y="84" width="164" height="58" rx="6" class="box-card"/>
+        <text x="118" y="108" text-anchor="middle" font-size="12" font-weight="600" class="dm">Vec&lt;u8&gt; / str</text>
+        <text x="118" y="128" text-anchor="middle" font-size="11.5" class="dm dq">"Hello, Ada!"</text>
+        <text x="118" y="220" text-anchor="middle" font-size="11" class="dq">Cannot read host RAM</text>
+        <line x1="236" y1="16" x2="236" y2="242" class="wall"/>
+        <rect x="254" y="20" width="212" height="218" rx="8" class="box-mid"/>
+        <text x="360" y="45" text-anchor="middle" font-size="13.5" font-weight="700">Extism kernel memory</text>
+        <text x="360" y="63" text-anchor="middle" font-size="11" class="dq">Shared block store</text>
+        <rect x="272" y="84" width="176" height="58" rx="6" class="box-card"/>
+        <text x="360" y="108" text-anchor="middle" font-size="12" font-weight="600" class="dm">block offset: u64</text>
+        <text x="360" y="128" text-anchor="middle" font-size="11" class="dq">8 bytes at a time</text>
+        <text x="360" y="220" text-anchor="middle" font-size="11" class="dm dq">alloc / store / load / free</text>
+        <line x1="484" y1="16" x2="484" y2="242" class="wall"/>
+        <rect x="502" y="20" width="200" height="218" rx="8" class="box-ans"/>
+        <text x="602" y="45" text-anchor="middle" font-size="13.5" font-weight="700" class="db">Host memory</text>
+        <text x="602" y="63" text-anchor="middle" font-size="11" class="dq">CLI, Rust, JS or C host</text>
+        <rect x="520" y="84" width="164" height="58" rx="6" class="box-card"/>
+        <text x="602" y="108" text-anchor="middle" font-size="12" font-weight="600">Extism runtime</text>
+        <text x="602" y="128" text-anchor="middle" font-size="11" class="dq">reads &amp; writes blocks</text>
+        <text x="602" y="220" text-anchor="middle" font-size="11" class="dq">Frees input, output, logs</text>
+        <path d="M190 168 L278 168" class="line-ask" marker-end="url(#$m-a)"/>
+        <text x="108" y="172" text-anchor="middle" font-size="11" class="dm da">store_u64</text>
+        <path d="M278 192 L190 192" class="line-ans" marker-end="url(#$m-b)"/>
+        <text x="108" y="196" text-anchor="middle" font-size="11" class="dm db">load_u64</text>
+        <path d="M518 168 L442 168" class="line-ans" marker-end="url(#$m-b)"/>
+        <text x="610" y="172" text-anchor="middle" font-size="11" class="dq">writes input / replies</text>
+        <path d="M442 192 L518 192" class="line-ans" marker-end="url(#$m-b)"/>
+        <text x="610" y="196" text-anchor="middle" font-size="11" class="dq">reads output / errors</text>
+        """
+    }
+}
+
+priv fn three_layers() -> Diagram {
+    let m = "diag-three-layers"
+    Diagram {
+        title: "Three layers inside extism-blood-pdk"
+        summary: "The package has three levels: level 1 is the public services (Host, Config, Vars, Http) that plug-in code calls; level 2 is the Extism layers that encode requests and manage blocks; level 3 is Kernel and shim.c, which imports functions from extism:host/env. wasm-ld strips any unused service and its imports."
+        caption: "Live wires all three levels together. wasm-ld strips any service your plug-in does not use."
+        height: 266
+        body: """
+        <rect x="24" y="18" width="468" height="56" rx="8" class="box-ask"/>
+        <text x="258" y="42" text-anchor="middle" font-size="13.5" font-weight="700" class="da">1. Services (your code uses these)</text>
+        <text x="258" y="62" text-anchor="middle" font-size="12" class="dm">Host · Config · Vars · Http</text>
+        <path d="M258 74 L258 94" class="line-ask" marker-end="url(#$m-a)"/>
+        <rect x="24" y="96" width="468" height="56" rx="8" class="box-mid"/>
+        <text x="258" y="120" text-anchor="middle" font-size="13.5" font-weight="700">2. Extism layers (blocks &amp; codecs)</text>
+        <text x="258" y="140" text-anchor="middle" font-size="12" class="dm dq">Host.Extism · Config.Extism · Vars.Extism · Http.Extism</text>
+        <path d="M258 152 L258 172" class="line-ink" marker-end="url(#$m-i)"/>
+        <rect x="24" y="174" width="468" height="56" rx="8" class="box-ans"/>
+        <text x="258" y="198" text-anchor="middle" font-size="13.5" font-weight="700" class="db">3. Kernel + shim.c</text>
+        <text x="258" y="218" text-anchor="middle" font-size="12" class="dm db">import_module("extism:host/env")</text>
+        <text x="258" y="252" text-anchor="middle" font-size="11.5" class="dq">Native tests replace levels 2 and 3 with stand-ins in memory.</text>
+        <rect x="516" y="46" width="182" height="156" rx="8" class="box-card" stroke-dasharray="5 4"/>
+        <text x="607" y="76" text-anchor="middle" font-size="13" font-weight="700">Dead-code removal</text>
+        <text x="607" y="102" text-anchor="middle" font-size="11.5" class="dq">wasm-ld drops every</text>
+        <text x="607" y="120" text-anchor="middle" font-size="11.5" class="dq">unused service.</text>
+        <text x="607" y="148" text-anchor="middle" font-size="11.5" class="dm">No Http =&gt;</text>
+        <text x="607" y="168" text-anchor="middle" font-size="11" class="dm dq">no http_request</text>
+        <text x="607" y="185" text-anchor="middle" font-size="11" class="dm dq">in the .wasm file.</text>
+        """
+    }
+}
+
+priv fn call_lifecycle() -> Diagram {
+    let m = "diag-call-lifecycle"
+    Diagram {
+        title: "One plug-in call through run_text or run_json"
+        summary: "Host input bytes are read by Host.input and decoded as UTF-8 or JSON. If decoding fails, body does not run, Host.error receives the message, and the function returns 1. If decoding succeeds, body returns Result<Out, E>: Ok encodes and writes Host.output and returns 0; Err formats E with Show, writes Host.error, and returns 1."
+        caption: "run_text, run_json and run_bytes turn Ok into Host.output + exit 0, and Err or bad input into Host.error + exit 1."
+        height: 244
+        body: """
+        <rect x="16" y="78" width="118" height="64" rx="8" class="box-ans"/>
+        <text x="75" y="105" text-anchor="middle" font-size="13" font-weight="700" class="db">Host input</text>
+        <text x="75" y="125" text-anchor="middle" font-size="11.5" class="dm dq">Host.input()</text>
+        <path d="M134 110 L158 110" class="line-ans" marker-end="url(#$m-b)"/>
+        <rect x="160" y="78" width="132" height="64" rx="8" class="box-mid"/>
+        <text x="226" y="105" text-anchor="middle" font-size="13" font-weight="700">Decode</text>
+        <text x="226" y="125" text-anchor="middle" font-size="11.5" class="dm dq">UTF-8 / JSON</text>
+        <path d="M292 110 L318 110" class="line-ink" marker-end="url(#$m-i)"/>
+        <rect x="320" y="78" width="144" height="64" rx="8" class="box-ask"/>
+        <text x="392" y="105" text-anchor="middle" font-size="13" font-weight="700" class="dm da">body(input)</text>
+        <text x="392" y="125" text-anchor="middle" font-size="11.5" class="dm dq">Result&lt;Out, E&gt;</text>
+        <path d="M464 96 L510 56" class="line-ans" marker-end="url(#$m-b)"/>
+        <rect x="512" y="20" width="192" height="72" rx="8" class="box-ans"/>
+        <text x="608" y="44" text-anchor="middle" font-size="12.5" font-weight="700" class="dm db">.Ok(output)</text>
+        <text x="608" y="64" text-anchor="middle" font-size="11.5" class="dm">Host.output(...)</text>
+        <text x="608" y="82" text-anchor="middle" font-size="11.5" class="dm dq">return 0</text>
+        <path d="M464 126 L510 166" class="line-ask" marker-end="url(#$m-a)"/>
+        <rect x="512" y="142" width="192" height="80" rx="8" class="box-ask"/>
+        <text x="608" y="166" text-anchor="middle" font-size="12.5" font-weight="700" class="dm da">.Err(e) / bad input</text>
+        <text x="608" y="186" text-anchor="middle" font-size="11.5" class="dm">Host.error(message)</text>
+        <text x="608" y="206" text-anchor="middle" font-size="11.5" class="dm dq">return 1</text>
+        <path d="M226 142 L226 202 L508 202" class="line-quiet" marker-end="url(#$m-a)"/>
+        <text x="366" y="220" text-anchor="middle" font-size="11" class="dq">invalid input skips body</text>
+        """
+    }
+}
+
+priv fn host_fn_roundtrip() -> Diagram {
+    let m = "diag-host-fn-roundtrip"
+    Diagram {
+        title: "Calling a host function with kernel blocks"
+        summary: "Four steps across the WebAssembly wall: 1. store_text copies \"hello\" into block A. 2. Imports.shout(A) calls extism:host/user::shout, where the host reads A and stores \"HELLO\" in block B. 3. The host returns offset B, and take_text(B) copies it and frees B. 4. defer free_block(A) frees block A when the function ends."
+        caption: "Each side passes a block offset across the wall. take_text frees the host's block; defer free_block frees yours."
+        height: 294
+        body: """
+        <rect x="24" y="16" width="302" height="36" rx="6" class="box-ask"/>
+        <text x="175" y="39" text-anchor="middle" font-size="13" font-weight="700" class="da">Plug-in (Voice.Extism)</text>
+        <rect x="394" y="16" width="302" height="36" rx="6" class="box-ans"/>
+        <text x="545" y="39" text-anchor="middle" font-size="13" font-weight="700" class="db">Host (extism:host/user)</text>
+        <line x1="360" y1="58" x2="360" y2="278" class="wall"/>
+        <rect x="30" y="68" width="300" height="38" rx="6" class="box-mid"/>
+        <text x="180" y="91" text-anchor="middle" font-size="12" class="dm">1. store_text("hello") -&gt; A</text>
+        <path d="M180 106 L180 134 L392 134" class="line-ask" marker-end="url(#$m-a)"/>
+        <text x="272" y="126" text-anchor="middle" font-size="11.5" class="dm da">2. Imports.shout(A)</text>
+        <rect x="394" y="112" width="302" height="48" rx="6" class="box-ans"/>
+        <text x="545" y="133" text-anchor="middle" font-size="12" font-weight="600" class="db">Host runs shout(A)</text>
+        <text x="545" y="151" text-anchor="middle" font-size="11.5" class="dq">reads A, stores "HELLO" in B</text>
+        <path d="M545 160 L545 189 L334 189" class="line-ans" marker-end="url(#$m-b)"/>
+        <text x="456" y="181" text-anchor="middle" font-size="11.5" class="dm db">3. returns offset B</text>
+        <rect x="30" y="170" width="300" height="38" rx="6" class="box-mid"/>
+        <text x="180" y="193" text-anchor="middle" font-size="12" class="dm">take_text(B) reads &amp; frees B</text>
+        <path d="M180 208 L180 224" class="line-ink" marker-end="url(#$m-i)"/>
+        <rect x="30" y="226" width="300" height="38" rx="6" class="box-ask"/>
+        <text x="180" y="249" text-anchor="middle" font-size="12" class="dm da">4. defer free_block(A) frees A</text>
+        """
+    }
+}
+
+priv fn http_flow() -> Diagram {
+    let m = "diag-http-flow"
+    Diagram {
+        title: "How an Extism plug-in sends an HTTP request"
+        summary: "A plug-in cannot open network sockets. Http.send passes the request across the wall to the Extism host, which checks allowed_hosts. If denied, the host stops the call. If allowed, the host sends the HTTP request to the remote server, optionally forwards response headers, and returns HttpResponse including 404 or 500 statuses."
+        caption: "The host controls which servers a plug-in can reach, and whether it can read response headers."
+        height: 248
+        body: """
+        <rect x="16" y="56" width="156" height="112" rx="8" class="box-ask"/>
+        <text x="94" y="88" text-anchor="middle" font-size="13.5" font-weight="700" class="da">Plug-in</text>
+        <text x="94" y="112" text-anchor="middle" font-size="12" class="dm">Http.send(req)</text>
+        <text x="94" y="142" text-anchor="middle" font-size="11" class="dq">No direct sockets</text>
+        <line x1="194" y1="18" x2="194" y2="232" class="wall"/>
+        <rect x="216" y="26" width="228" height="162" rx="8" class="box-ans"/>
+        <text x="330" y="50" text-anchor="middle" font-size="13.5" font-weight="700" class="db">Extism host</text>
+        <rect x="234" y="64" width="192" height="44" rx="6" class="box-card"/>
+        <text x="330" y="84" text-anchor="middle" font-size="12" font-weight="600" class="dm">allowed_hosts</text>
+        <text x="330" y="100" text-anchor="middle" font-size="11" class="dq">refuses by default</text>
+        <rect x="234" y="124" width="192" height="48" rx="6" class="box-card"/>
+        <text x="330" y="145" text-anchor="middle" font-size="12" font-weight="600">Response headers</text>
+        <text x="330" y="162" text-anchor="middle" font-size="11" class="dq">empty unless enabled</text>
+        <path d="M330 188 L330 202" class="line-ask" marker-end="url(#$m-a)"/>
+        <rect x="234" y="204" width="192" height="30" rx="6" class="box-ask"/>
+        <text x="330" y="223" text-anchor="middle" font-size="11.5" font-weight="600" class="da">Denied -&gt; call stops</text>
+        <rect x="522" y="56" width="182" height="112" rx="8" class="box-mid"/>
+        <text x="613" y="88" text-anchor="middle" font-size="13.5" font-weight="700">Remote server</text>
+        <text x="613" y="112" text-anchor="middle" font-size="12" class="dq">HTTP / HTTPS</text>
+        <text x="613" y="142" text-anchor="middle" font-size="11" class="dq">200, 404, 500 = answer</text>
+        <path d="M172 88 L214 88" class="line-ask" marker-end="url(#$m-a)"/>
+        <path d="M444 88 L520 88" class="line-ans" marker-end="url(#$m-b)"/>
+        <text x="482" y="80" text-anchor="middle" font-size="11" class="db">request</text>
+        <path d="M522 146 L446 146" class="line-ans" marker-end="url(#$m-b)"/>
+        <text x="482" y="162" text-anchor="middle" font-size="11" class="db">answer</text>
+        <path d="M216 146 L174 146" class="line-ans" marker-end="url(#$m-b)"/>
+        """
+    }
+}
+
+priv fn vars_lifetime() -> Diagram {
+    let m = "diag-vars-lifetime"
+    Diagram {
+        title: "Variables live across calls until the host unloads the plug-in"
+        summary: "Calls 1, 2 and 3 to count() each read and update the calls variable in the host's Vars store (default 1 MiB limit), producing 1, 2 and 3. When the host unloads the plug-in instance, the variables are cleared and the next load starts empty."
+        caption: "Vars stay in the host between calls on one loaded plug-in, and clear when the host unloads it."
+        height: 238
+        body: """
+        <rect x="20" y="20" width="144" height="62" rx="8" class="box-ask"/>
+        <text x="92" y="45" text-anchor="middle" font-size="13" font-weight="700" class="da">Call 1</text>
+        <text x="92" y="65" text-anchor="middle" font-size="11.5" class="dm dq">.None -&gt; 1</text>
+        <path d="M164 51 L188 51" class="line-ink" marker-end="url(#$m-i)"/>
+        <rect x="190" y="20" width="144" height="62" rx="8" class="box-ask"/>
+        <text x="262" y="45" text-anchor="middle" font-size="13" font-weight="700" class="da">Call 2</text>
+        <text x="262" y="65" text-anchor="middle" font-size="11.5" class="dm dq">1 -&gt; 2</text>
+        <path d="M334 51 L358 51" class="line-ink" marker-end="url(#$m-i)"/>
+        <rect x="360" y="20" width="144" height="62" rx="8" class="box-ask"/>
+        <text x="432" y="45" text-anchor="middle" font-size="13" font-weight="700" class="da">Call 3</text>
+        <text x="432" y="65" text-anchor="middle" font-size="11.5" class="dm dq">2 -&gt; 3</text>
+        <path d="M504 51 L544 51" class="line-quiet" marker-end="url(#$m-i)"/>
+        <rect x="546" y="20" width="154" height="62" rx="8" class="box-mid"/>
+        <text x="623" y="45" text-anchor="middle" font-size="13" font-weight="700">Unload</text>
+        <text x="623" y="65" text-anchor="middle" font-size="11.5" class="dq">plug-in removed</text>
+        <path d="M92 84 L92 140" class="line-ask" marker-start="url(#$m-b)" marker-end="url(#$m-a)"/>
+        <path d="M262 84 L262 140" class="line-ask" marker-start="url(#$m-b)" marker-end="url(#$m-a)"/>
+        <path d="M432 84 L432 140" class="line-ask" marker-start="url(#$m-b)" marker-end="url(#$m-a)"/>
+        <path d="M623 84 L623 140" class="line-quiet" marker-end="url(#$m-i)"/>
+        <rect x="20" y="142" width="484" height="74" rx="8" class="box-ans"/>
+        <text x="262" y="169" text-anchor="middle" font-size="13.5" font-weight="700" class="db">Host Vars store (default 1 MiB limit)</text>
+        <text x="262" y="195" text-anchor="middle" font-size="12" class="dm">calls = "1"   -&gt;   "2"   -&gt;   "3"</text>
+        <rect x="546" y="142" width="154" height="74" rx="8" class="box-card" stroke-dasharray="5 4"/>
+        <text x="623" y="172" text-anchor="middle" font-size="13" font-weight="700">Cleared</text>
+        <text x="623" y="194" text-anchor="middle" font-size="11.5" class="dq">next load starts empty</text>
+        """
+    }
+}
+
+priv fn native_vs_wasm() -> Diagram {
+    let m = "diag-native-vs-wasm"
+    Diagram {
+        title: "Two build paths from the same Blood source"
+        summary: "From one lib.blood source, blood test compiles a native program wired to in-memory stand-ins (Host.Capture, Config.Fixed, Vars.Memory, Http.Fake) for fast tests, while blood build --target wasm32-unknown-unknown compiles a .wasm module with Live and shim.c for the Extism CLI, a host SDK, or a browser."
+        caption: "The same Blood functions run natively during blood test and as WebAssembly when built for Extism."
+        height: 224
+        body: """
+        <rect x="18" y="72" width="150" height="78" rx="8" class="box-ask"/>
+        <text x="93" y="102" text-anchor="middle" font-size="13.5" font-weight="700" class="da">Your plug-in</text>
+        <text x="93" y="123" text-anchor="middle" font-size="12" class="dm">lib.blood</text>
+        <text x="93" y="140" text-anchor="middle" font-size="10.5" class="dq">needs { Host, ... }</text>
+        <path d="M168 96 L218 56" class="line-ink" marker-end="url(#$m-i)"/>
+        <path d="M168 126 L218 166" class="line-ask" marker-end="url(#$m-a)"/>
+        <rect x="220" y="20" width="204" height="70" rx="8" class="box-mid"/>
+        <text x="322" y="48" text-anchor="middle" font-size="13" font-weight="700" class="dm">blood test</text>
+        <text x="322" y="70" text-anchor="middle" font-size="11.5" class="dq">native program, fast loop</text>
+        <path d="M424 55 L466 55" class="line-ink" marker-end="url(#$m-i)"/>
+        <rect x="468" y="20" width="234" height="70" rx="8" class="box-card"/>
+        <text x="585" y="48" text-anchor="middle" font-size="13" font-weight="700">Stand-ins in memory</text>
+        <text x="585" y="70" text-anchor="middle" font-size="11" class="dm dq">Host.Capture · Config.Fixed</text>
+        <rect x="220" y="132" width="204" height="70" rx="8" class="box-ask"/>
+        <text x="322" y="160" text-anchor="middle" font-size="12.5" font-weight="700" class="dm da">blood build (wasm32)</text>
+        <text x="322" y="182" text-anchor="middle" font-size="11.5" class="dm dq">greet.wasm + shim.c</text>
+        <path d="M424 167 L466 167" class="line-ask" marker-end="url(#$m-a)"/>
+        <rect x="468" y="132" width="234" height="70" rx="8" class="box-ans"/>
+        <text x="585" y="160" text-anchor="middle" font-size="13" font-weight="700" class="db">Real Extism host</text>
+        <text x="585" y="182" text-anchor="middle" font-size="11.5" class="dq">CLI, Rust/C SDK, or browser</text>
+        """
+    }
+}
+
+priv fn browser_architecture() -> Diagram {
+    let m = "diag-browser-architecture"
+    Diagram {
+        title: "Running an Extism plug-in in a web browser"
+        summary: "A static file server such as GitHub Pages serves index.html, greet.js and greet.wasm to the user's browser tab. Inside the tab, Extism's JavaScript SDK acts as the host for the WebAssembly plug-in, supplying config, logs, variables and user host functions, and optionally sending fetch() requests via JSPI and CORS to allowed servers."
+        caption: "No server program is needed: the browser downloads static files and runs the plug-in locally."
+        height: 256
+        body: """
+        <rect x="16" y="46" width="154" height="154" rx="8" class="box-mid"/>
+        <text x="93" y="74" text-anchor="middle" font-size="13" font-weight="700">Static server</text>
+        <text x="93" y="93" text-anchor="middle" font-size="11" class="dq">e.g. GitHub Pages</text>
+        <text x="93" y="124" text-anchor="middle" font-size="11.5" class="dm">index.html</text>
+        <text x="93" y="146" text-anchor="middle" font-size="11.5" class="dm">greet.js</text>
+        <text x="93" y="168" text-anchor="middle" font-size="11.5" class="dm">greet.wasm</text>
+        <path d="M170 123 L210 123" class="line-ink" marker-end="url(#$m-i)"/>
+        <text x="190" y="114" text-anchor="middle" font-size="10.5" class="dq">GET</text>
+        <rect x="212" y="18" width="310" height="218" rx="8" class="box-card"/>
+        <text x="367" y="42" text-anchor="middle" font-size="13.5" font-weight="700">User's browser tab</text>
+        <rect x="232" y="56" width="270" height="62" rx="8" class="box-ans"/>
+        <text x="367" y="82" text-anchor="middle" font-size="13" font-weight="700" class="db">Extism JS SDK (Host)</text>
+        <text x="367" y="102" text-anchor="middle" font-size="11" class="dq">config · logs · vars · user functions</text>
+        <path d="M367 120 L367 154" class="line-ans" marker-start="url(#$m-b)" marker-end="url(#$m-a)"/>
+        <rect x="232" y="156" width="270" height="62" rx="8" class="box-ask"/>
+        <text x="367" y="182" text-anchor="middle" font-size="13" font-weight="700" class="dm da">greet.wasm (Plug-in)</text>
+        <text x="367" y="202" text-anchor="middle" font-size="11" class="dq">runs locally on the reader's device</text>
+        <path d="M522 87 L562 87" class="line-ans" marker-start="url(#$m-b)" marker-end="url(#$m-b)"/>
+        <rect x="564" y="46" width="140" height="154" rx="8" class="box-card" stroke-dasharray="5 4"/>
+        <text x="634" y="76" text-anchor="middle" font-size="13" font-weight="700">Allowed APIs</text>
+        <text x="634" y="96" text-anchor="middle" font-size="11" class="dq">(optional)</text>
+        <text x="634" y="128" text-anchor="middle" font-size="11.5" class="dm">fetch()</text>
+        <text x="634" y="150" text-anchor="middle" font-size="11" class="dq">needs JSPI</text>
+        <text x="634" y="170" text-anchor="middle" font-size="11" class="dq">+ CORS headers</text>
+        """
+    }
+}

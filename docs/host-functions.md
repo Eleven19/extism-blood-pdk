@@ -47,6 +47,10 @@ can use a different layer.
 
 Extism passes text and bytes as the offset of a block in the host's memory:
 
+```diagram
+host-fn-roundtrip
+```
+
 1. [`store_text`](reference.md#store_text) copies your text into a new block.
 2. The host reads the block, and returns the offset of its own block.
 3. [`take_text`](reference.md#take_text) copies the answer, and frees the block of the host.

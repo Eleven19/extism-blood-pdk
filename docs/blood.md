@@ -31,6 +31,10 @@ The function above does not know which one it gets.
 
 `provide` selects the layers for the code in its block. A plug-in does it one time, in the function that it exports:
 
+```diagram
+services-layers
+```
+
 ```blood examples/greet/greet.blood#greet
 ```
 

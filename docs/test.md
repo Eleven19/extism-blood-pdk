@@ -3,6 +3,10 @@
 You do not need WebAssembly to test a plug-in. `blood test` compiles it as native code, and the test provides a host in
 memory.
 
+```diagram
+native-vs-wasm
+```
+
 ## Give input, and read the answer
 
 [`Host.Capture`](reference.md#hostcapture) is a host that passes one input to the plug-in and keeps what it answers.
