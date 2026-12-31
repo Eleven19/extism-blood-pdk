@@ -12,7 +12,7 @@ loud
 
 ## Import the function
 
-An Extism plug-in imports these functions from the module `extism:host/user`. Blood 0.0.27 cannot name the module of an
+An Extism plug-in imports these functions from the module `extism:host/user`. Blood 0.0.28 cannot name the module of an
 import, so your plug-in needs a small C file. You do not have to write C: copy this file, and change its last line.
 
 ```c examples/loud/imports.c

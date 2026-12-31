@@ -3,7 +3,7 @@
 Write [Extism](https://extism.org) plug-ins in [Blood](https://github.com/anomalyco/blood).
 
 > [!WARNING]
-> This package is experimental, and Blood is pre-alpha. The package is pinned to Blood 0.0.27.
+> This package is experimental, and Blood is pre-alpha. The package is pinned to Blood 0.0.28.
 > A later Blood release can break it.
 
 This is a community project. It is not an official Extism or Blood package.
@@ -54,7 +54,7 @@ blood pkg add github:Eleven19/extism-blood-pdk@v0.3.0 --name extism_pdk --allow-
 
 `--allow-ffi` is necessary because the package contains a small C file, [`shim.c`](shim.c).
 Extism requires that a plug-in import its functions from the module `extism:host/env`. We found
-no way to name an import module in Blood 0.0.27, so the C file does it.
+no way to name an import module in Blood 0.0.28, so the C file does it.
 
 Blood also needs the names of the functions that the plug-in exports. Add the `ffi` line to
 `package.blood`:
@@ -225,7 +225,7 @@ extism_pdk.Http.Fake({ move request => extism_pdk.HttpResponse { status: 200, bo
 ## Call host functions of your own
 
 A host can give a plug-in more functions, in the module `extism:host/user`. To call one, you need
-a small C file in your plug-in, because Blood 0.0.27 cannot name the module of an import. Copy
+a small C file in your plug-in, because Blood 0.0.28 cannot name the module of an import. Copy
 [`examples/loud/imports.c`](examples/loud/imports.c), and write one `HOST_FN` line for each
 function: the result, the name, the parameters, and the arguments.
 

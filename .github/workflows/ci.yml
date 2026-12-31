@@ -18,8 +18,8 @@ env:
   # Not 1.6.3: its Linux x86-64 binary crashes at the start (extism/cli#115).
   EXTISM_CLI: 1.6.2
   LIBEXTISM_VERSION: 1.42.0
-  # The commit of Blood v0.0.27. The installer checks the SHA-256 of what it downloads.
-  BLOOD_INSTALLER: 635fdfc3b31d20361847ba01d5da6d3fd8193937
+  # The commit of Blood v0.0.28. The installer checks the SHA-256 of what it downloads.
+  BLOOD_INSTALLER: c3b7430d145ebedb7248e0b92a86780d14c8c211
 
 jobs:
   test:
