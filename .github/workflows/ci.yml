@@ -22,7 +22,8 @@ env:
   BLOOD_INSTALLER: c3b7430d145ebedb7248e0b92a86780d14c8c211
 
 jobs:
-  test:
+  # A pull request can merge when this job passes. See ci-ok.
+  linux:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -32,17 +33,16 @@ jobs:
         include:
           - name: Linux x86-64
             os: ubuntu-26.04
-            extism: linux-amd64
+            extism: linux-amd64.tar.gz
             extism_sha256: 6468da0fbf699455599a28eeeabe22c573e7d86859e6ff18e3eb08ec792b70ca
             libextism: x86_64-unknown-linux-gnu
             libextism_sha256: b4a5a743f7d01cc61284d810c43e36125979cf86a7ad45a11975aaa005c2a92e
-          - name: macOS arm64
-            os: macos-26
-            extism: darwin-arm64
-            extism_sha256: 1e442045b05ef4fe50bb99f9f1fd70808127688d9e548265638db2bd77b728f3
-            libextism: aarch64-apple-darwin
-            libextism_sha256: b9cd8deefe822da391fd39ceeb141cbc9f703eb13a0cb411562de25460479c3a
-    steps:
+    defaults: &defaults
+      run:
+        # On Windows, this is Git Bash. Its tar and shasum cannot read C:\ paths, so the steps below go
+        # to the directory of the file.
+        shell: bash
+    steps: &steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -62,25 +62,60 @@ jobs:
           echo "BLOOD_CC=$(brew --prefix "llvm@$LLVM")/bin/clang" >> "$GITHUB_ENV"
           echo "BLOOD_WASM_LD=$(brew --prefix "lld@$LLVM")/bin/wasm-ld" >> "$GITHUB_ENV"
 
+      # The runner has an older LLVM. This takes the tools out of the installer, and does not run it.
+      - name: Install LLVM (Windows)
+        if: runner.os == 'Windows'
+        env:
+          VERSION: 22.1.8
+          SHA256: 16e5709785fef73c854646241c4a92c5cd574318d1b33c63330dd7721903e55c
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 --retry-all-errors "https://github.com/llvm/llvm-project/releases/download/llvmorg-$VERSION/LLVM-$VERSION-win64.exe" \
+            -o llvm.exe
+          echo "$SHA256  llvm.exe" | shasum -a 256 -c -
+          7z x llvm.exe -ollvm bin/clang.exe bin/lld-link.exe bin/wasm-ld.exe lib/clang
+          echo "$RUNNER_TEMP/llvm/bin" >> "$GITHUB_PATH"
+          echo "BLOOD_CC=$RUNNER_TEMP/llvm/bin/clang.exe" >> "$GITHUB_ENV"
+          echo "BLOOD_WASM_LD=$RUNNER_TEMP/llvm/bin/wasm-ld.exe" >> "$GITHUB_ENV"
+
+      # The browser guide needs Node 24 or later, and this runner has 22.
+      - name: Install Node (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
       - name: Install Blood
         run: |
           version=$(sed -n 's/.*toolchain: "\(.*\)".*/\1/p' workspace.blood)
-          curl -fsSL --retry 3 --retry-all-errors "https://raw.githubusercontent.com/anomalyco/blood/$BLOOD_INSTALLER/tools/install/install.sh" \
-            -o "$RUNNER_TEMP/install-blood.sh"
-          sh "$RUNNER_TEMP/install-blood.sh" --version "$version"
-          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+          installer=install.sh
+          if [ "$RUNNER_OS" = Windows ]; then installer=install.ps1; fi
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 --retry-all-errors "https://raw.githubusercontent.com/anomalyco/blood/$BLOOD_INSTALLER/tools/install/$installer" \
+            -o "$installer"
+          if [ "$RUNNER_OS" = Windows ]; then
+            pwsh -NoProfile -File "$installer" -Version "$version" -InstallRoot "$RUNNER_TEMP/blood" -NoPathUpdate
+            echo "$RUNNER_TEMP/blood/bin" >> "$GITHUB_PATH"
+          else
+            sh "$installer" --version "$version"
+            echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+          fi
 
       - name: Install the Extism CLI
         env:
-          PLATFORM: ${{ matrix.extism }}
+          ARCHIVE: extism-v${{ env.EXTISM_CLI }}-${{ matrix.extism }}
           SHA256: ${{ matrix.extism_sha256 }}
         run: |
-          archive="$RUNNER_TEMP/extism.tar.gz"
-          curl -fsSL --retry 3 --retry-all-errors "https://github.com/extism/cli/releases/download/v$EXTISM_CLI/extism-v$EXTISM_CLI-$PLATFORM.tar.gz" \
-            -o "$archive"
-          echo "$SHA256  $archive" | shasum -a 256 -c -
-          mkdir -p "$RUNNER_TEMP/bin"
-          tar xzf "$archive" -C "$RUNNER_TEMP/bin" extism
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 --retry-all-errors "https://github.com/extism/cli/releases/download/v$EXTISM_CLI/$ARCHIVE" \
+            -o "$ARCHIVE"
+          echo "$SHA256  $ARCHIVE" | shasum -a 256 -c -
+          mkdir -p bin
+          case $ARCHIVE in
+            *.zip) 7z x "$ARCHIVE" -obin extism.exe ;;
+            *) tar xzf "$ARCHIVE" -C bin extism ;;
+          esac
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Install libextism
@@ -88,12 +123,12 @@ jobs:
           PLATFORM: ${{ matrix.libextism }}
           SHA256: ${{ matrix.libextism_sha256 }}
         run: |
-          archive="$RUNNER_TEMP/libextism.tar.gz"
+          cd "$RUNNER_TEMP"
           curl -fsSL --retry 3 --retry-all-errors "https://github.com/extism/extism/releases/download/v$LIBEXTISM_VERSION/libextism-$PLATFORM-v$LIBEXTISM_VERSION.tar.gz" \
-            -o "$archive"
-          echo "$SHA256  $archive" | shasum -a 256 -c -
-          mkdir -p "$RUNNER_TEMP/libextism"
-          tar xzf "$archive" -C "$RUNNER_TEMP/libextism"
+            -o libextism.tar.gz
+          echo "$SHA256  libextism.tar.gz" | shasum -a 256 -c -
+          mkdir -p libextism
+          tar xzf libextism.tar.gz -C libextism
           echo "LIBEXTISM=$RUNNER_TEMP/libextism" >> "$GITHUB_ENV"
 
       - run: blood check
@@ -118,9 +153,47 @@ jobs:
         with:
           path: ${{ runner.temp }}/site
 
+  # The same steps on the other systems. They do not stop a merge or the deployment of the site.
+  other-systems:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS arm64
+            os: macos-26
+            extism: darwin-arm64.tar.gz
+            extism_sha256: 1e442045b05ef4fe50bb99f9f1fd70808127688d9e548265638db2bd77b728f3
+            libextism: aarch64-apple-darwin
+            libextism_sha256: b9cd8deefe822da391fd39ceeb141cbc9f703eb13a0cb411562de25460479c3a
+          - name: Windows x86-64
+            os: windows-2025
+            extism: windows-amd64.zip
+            extism_sha256: fe98b1c20e70202b4f438d3736e0daa3af2abfb644a06189242861a8517bb810
+            libextism: x86_64-pc-windows-msvc
+            libextism_sha256: e7f1fb30503451a2e2b3cdba3aae44e4d423ac48626edca667736b2cb3e23d24
+    defaults: *defaults
+    steps: *steps
+
+  # The branch rule of main requires this check. Add a job to `needs` to make it necessary for a merge.
+  ci-ok:
+    needs: linux
+    # Without this, GitHub skips the job when Linux fails, and a skipped check permits the merge.
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [ "$result" = success ]; done
+
   deploy:
     name: Deploy the site
-    needs: test
+    needs: ci-ok
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     timeout-minutes: 10

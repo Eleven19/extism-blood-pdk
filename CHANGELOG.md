@@ -8,6 +8,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A guide that tells you how to run a plug-in in a browser, with Extism's JavaScript SDK. CI runs its
   code in the SDK.
+- Windows x86-64: CI runs all checks there, and the guides tell you how to build on Windows. The package
+  did not change. Version 0.3.0 also works on Windows.
 
 ### Changed
 

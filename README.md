@@ -90,6 +90,16 @@ sudo apt install clang-22 lld-22
 export BLOOD_CC=/usr/bin/clang-22 BLOOD_WASM_LD=/usr/bin/wasm-ld-22
 ```
 
+On Windows x86-64, in PowerShell:
+
+```powershell
+winget install LLVM.LLVM --version 22.1.8
+$env:BLOOD_CC = "C:\Program Files\LLVM\bin\clang.exe"
+$env:BLOOD_WASM_LD = "C:\Program Files\LLVM\bin\wasm-ld.exe"
+```
+
+[Build on Windows](docs/build.md#build-on-windows) tells you what else is necessary there.
+
 Then build the plug-in and call it:
 
 ```sh
@@ -309,8 +319,10 @@ cd site && blood check && blood lint && blood test
 - The API reference comes from the `///` comments of the package.
 - The build stops if a link goes to a page or a heading that does not exist.
 
-CI runs all these commands on Linux x86-64 and macOS arm64. On `main`, it also puts the site on GitHub
-Pages.
+On Windows, run the scripts in Git Bash.
+
+CI runs all these commands on Linux x86-64, macOS arm64 and Windows x86-64. A pull request can merge when
+the check `ci-ok` passes, and that check needs only Linux. On `main`, CI also puts the site on GitHub Pages.
 
 ## License
 

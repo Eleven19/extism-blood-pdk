@@ -20,5 +20,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 server = HTTPServer(("127.0.0.1", 0), Handler)
-print(server.server_port, flush=True)
+print(server.server_port, end="", flush=True)
 server.serve_forever()

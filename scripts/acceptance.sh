@@ -8,7 +8,8 @@ cd "$(dirname "$0")/.."
 
 extism=${EXTISM:-extism}
 libextism=${LIBEXTISM:-}
-work=$(mktemp -d)
+# Git Bash has -W, which gives a path that Windows programs can read.
+work=$(cd "$(mktemp -d)" && { pwd -W 2>/dev/null || pwd; })
 server=
 trap cleanup EXIT
 
@@ -51,8 +52,15 @@ call_host() {
 }
 
 if [ -n "$libextism" ]; then
+  library=extism
+  if [ -f "$libextism/extism.dll" ]; then
+    # On Windows, extism.lib is the static library, and extism.dll.lib is for the DLL. Windows looks
+    # for the DLL in the directory of the program.
+    library=extism.dll
+    cp "$libextism/extism.dll" "$work"
+  fi
   "${BLOOD_CC:-cc}" -Wall -Wextra -Werror -I"$libextism" scripts/host.c \
-    -L"$libextism" -lextism -o "$work/host"
+    -L"$libextism" "-l$library" -o "$work/host"
 elif [ -n "${CI:-}" ]; then
   echo "FAIL: LIBEXTISM is not set" >&2
   exit 1

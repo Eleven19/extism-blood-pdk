@@ -26,6 +26,16 @@ or do the work without the inner function. In a layer that calls the host, use
 
 Your `clang` does not have the `wasm32` target. Set `BLOOD_CC` to one that has it. See [Install LLVM](build.md#install-llvm).
 
+### unable to access 'NUL'
+
+Some versions of Git for Windows [have this problem](https://github.com/anomalyco/blood/issues/13129), and Blood cannot
+get the package. Update Git to version 2.56.1 or later.
+
+### No Windows ARM64 archive is published
+
+Blood has no version for Windows on arm64. Give `-Arch x64` to `install.ps1`. See
+[Build on Windows](build.md#build-on-windows).
+
 ## Errors when you call the plug-in
 
 ### unknown function
@@ -35,6 +45,7 @@ The module does not export that name. Compare the name in `@export("greet")` wit
 ### the input is not valid
 
 `run_json` could not decode the input. The rest of the message tells the position. In a shell, put JSON in single quotes.
+Windows PowerShell 5.1 removes the double quotes from it, so use PowerShell 7.3 or later.
 
 ### `Refusal.NoName`, or another name from your code
 
