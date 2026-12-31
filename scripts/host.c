@@ -12,6 +12,12 @@
  * The plug-in can import one function from this host: `shout`, which returns
  * its text in capital letters.
  */
+#ifdef _WIN32
+#define _CRT_SECURE_NO_WARNINGS /* Permits fopen. */
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 #include <extism.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,6 +55,10 @@ int main(int argc, char **argv) {
     fprintf(stderr, "usage: %s PLUGIN FUNCTION INPUT [CONFIG_JSON]\n", argv[0]);
     return 2;
   }
+#ifdef _WIN32
+  /* Without this, Windows writes "\r\n" for each "\n". */
+  _setmode(_fileno(stdout), _O_BINARY);
+#endif
   size_t length = 0;
   uint8_t *wasm = read_file(argv[1], &length);
   if (!wasm) {

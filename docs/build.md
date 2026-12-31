@@ -22,6 +22,28 @@ sudo apt install clang-22 lld-22
 export BLOOD_CC=/usr/bin/clang-22 BLOOD_WASM_LD=/usr/bin/wasm-ld-22
 ```
 
+On Windows x86-64, in PowerShell:
+
+```powershell
+winget install LLVM.LLVM --version 22.1.8
+$env:BLOOD_CC = "C:\Program Files\LLVM\bin\clang.exe"
+$env:BLOOD_WASM_LD = "C:\Program Files\LLVM\bin\wasm-ld.exe"
+```
+
+## Build on Windows
+
+The `blood` and `extism` commands in these guides are the same in PowerShell. Blood calls its Windows version
+experimental. These are the differences:
+
+- **Visual Studio Build Tools.** `blood test` makes a Windows program, so Blood also needs the C++ desktop workload
+  and a Windows SDK. The `clang` of Visual Studio cannot make WebAssembly, so LLVM is also necessary.
+- **Environment variables.** PowerShell sets a variable with its own command. For example, write
+  `$env:BLOOD_CPU = "-mno-simd128"` before `blood build`. To remove it, use `Remove-Item Env:BLOOD_CPU`.
+- **JSON as input.** Use PowerShell 7.3 or later. Windows PowerShell 5.1 removes the double quotes from
+  `--input '{"name":"Ada"}'`.
+- **Windows on arm64.** Blood has no version for it. The x86-64 version works there, but Windows must emulate it. Give
+  `-Arch x64` to Blood's `install.ps1`.
+
 ## Build the module
 
 ```sh
