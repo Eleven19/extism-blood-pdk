@@ -6,8 +6,16 @@
  * `extern service`, so this file does. It also copies bytes between the
  * plug-in's memory and the kernel's memory.
  */
+#ifdef __wasm__
+typedef __UINT8_TYPE__ uint8_t;
+typedef __UINT32_TYPE__ uint32_t;
+typedef __INT32_TYPE__ int32_t;
+typedef __UINT64_TYPE__ uint64_t;
+typedef __SIZE_TYPE__ size_t;
+#else
 #include <stddef.h>
 #include <stdint.h>
+#endif
 
 uint64_t blood_extism_input_length(void);
 void blood_extism_input_read(uint8_t *out, size_t length);

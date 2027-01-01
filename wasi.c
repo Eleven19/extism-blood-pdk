@@ -8,8 +8,22 @@
  * `wasm-ld` removes every function that a plug-in does not call, so plug-ins
  * that do not provide the WASI layers import nothing from `wasi_snapshot_preview1`.
  */
+#ifdef __wasm__
+typedef __UINT8_TYPE__ uint8_t;
+typedef __UINT16_TYPE__ uint16_t;
+typedef __UINT32_TYPE__ uint32_t;
+typedef __INT32_TYPE__ int32_t;
+typedef __UINT64_TYPE__ uint64_t;
+typedef __INT64_TYPE__ int64_t;
+typedef __SIZE_TYPE__ size_t;
+typedef __UINTPTR_TYPE__ uintptr_t;
+#ifndef NULL
+#define NULL ((void *)0)
+#endif
+#else
 #include <stddef.h>
 #include <stdint.h>
+#endif
 
 uint64_t blood_wasi_clock_now(void);
 int64_t blood_wasi_clock_wall(void);
