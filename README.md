@@ -49,7 +49,7 @@ Make a library package, and add this package to it:
 ```sh
 blood new greet --lib
 cd greet
-blood pkg add github:Eleven19/extism-blood-pdk@v0.3.1 --name extism_pdk --allow-ffi
+blood pkg add github:Eleven19/extism-blood-pdk@v0.4.0 --name extism_pdk --allow-ffi
 ```
 
 `--allow-ffi` is necessary because the package contains a small C file, [`shim.c`](shim.c).
@@ -64,7 +64,7 @@ Package {
     name: "greet"
     version: "0.1.0"
     ffi: Ffi { symbols: ["greet"] }
-    deps: [Dep { name: "extism_pdk", source: .Git { url: "https://github.com/Eleven19/extism-blood-pdk.git", tag: "v0.3.1" }, allow_ffi: true }]
+    deps: [Dep { name: "extism_pdk", source: .Git { url: "https://github.com/Eleven19/extism-blood-pdk.git", tag: "v0.4.0" }, allow_ffi: true }]
 }
 ```
 
