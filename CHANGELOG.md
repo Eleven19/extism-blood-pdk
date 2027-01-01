@@ -4,6 +4,12 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+This release moves to Blood 0.0.30, adds opt-in WASI Preview 1 polyfill layers for clock, random
+bytes, environment variables and preopened-directory files, and improves the documentation site with
+`llms.txt`, inline SVG diagrams and a theme switcher. A plug-in for 0.3.1 builds without changes.
+
 ### Added
 
 - Opt-in WASI Preview 1 polyfill layers (`Wasi`, `WasiClock`, `WasiRandom`, `WasiEnv`, `WasiFs`,
@@ -98,7 +104,8 @@ The first release. It is for Blood 0.0.27.
 - A plug-in now stops when the host cannot allocate memory. Before, it copied its data to
   offset 0 of the host's memory.
 
-[Unreleased]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Eleven19/extism-blood-pdk/compare/v0.1.0...v0.2.0
