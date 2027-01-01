@@ -1,0 +1,19 @@
+namespace wasi_demo
+
+test "stamps a note using WASI stand-ins in memory" {
+    provide {
+        extism_pdk.Host.Capture("hello")
+        extism_pdk.WasiFs.Memory([("/data/seed.txt", std.bytes.of_str("ok"))])
+        std.sys.Clock.Fixed
+        std.sys.Random.Fixed
+        std.sys.Env.Empty
+    } {
+        assert run() == 0
+        let reply = std.json.decode<Reply>(extism_pdk.Captured.output_text()?)?
+        assert reply.seed == "ok"
+        assert reply.tag == "none"
+        assert reply.token_len == 16
+        assert reply.files == 2
+        assert extism_pdk.WasiFs.read_text("/data/note.txt")?.starts_with("ok:hello:")
+    }
+}

@@ -1,4 +1,4 @@
 Workspace {
-    members: [".", "examples/greet", "examples/count", "examples/loud", "examples/relay", "docs/snippets"]
-    toolchain: "0.0.28"
+    members: [".", "examples/greet", "examples/count", "examples/loud", "examples/relay", "examples/wasi", "docs/snippets"]
+    toolchain: "0.0.30"
 }

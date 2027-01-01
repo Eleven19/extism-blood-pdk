@@ -1,0 +1,63 @@
+namespace wasi_demo
+
+@derive(Eq, Show, std.Json)
+struct Reply {
+    seed: str
+    tag: str
+    token_len: u64
+    wall_ns: i64
+    files: u64
+}
+
+@derive(Copy, Show)
+enum Problem {
+    Io
+    NotText
+    NoEntropy
+}
+
+fn hex_of(bytes: [u8]) -> str {
+    let out = Vec.with_capacity<u8>(bytes.len() * 2)
+    for b in bytes { out.push_hex(b.to_u64(), 2, .Lower) }
+    std.Vec.into_str_lossy(move out)
+}
+
+fn run_stamp(note: str) -> Reply
+    needs { extism_pdk.WasiFs, std.sys.Clock, std.sys.Random, std.sys.Env }
+    fails { Problem }
+{
+    let seed = extism_pdk.WasiFs.read_text("/data/seed.txt") catch {
+        std.sys.IoError { .. } => fail .Io
+        std.Malformed { .. } => fail .NotText
+    }
+    let bytes = std.sys.Random.bytes(8) catch { std.os.Errno { .. } => fail .NoEntropy }
+    let token = hex_of(bytes)
+    let wall = std.sys.Clock.wall()
+    let t0 = std.sys.Clock.now()
+    std.time.sleep(std.time.millis(1))
+    let _elapsed = std.sys.Clock.now() - t0
+    let tag = std.sys.Env.var("WASI_DEMO_TAG") ?? "none"
+    extism_pdk.WasiFs.write_text("/data/note.txt", "$seed:$note:$token") catch {
+        std.sys.IoError { .. } => fail .Io
+    }
+    let entries = extism_pdk.WasiFs.list_dir("/data") catch {
+        std.sys.IoError { .. } => fail .Io
+    }
+    Reply { seed, tag, token_len: token.len(), wall_ns: wall.ns, files: entries.len() }
+}
+
+fn run() -> i32
+    needs { extism_pdk.Host, extism_pdk.WasiFs, std.sys.Clock, std.sys.Random, std.sys.Env }
+{
+    extism_pdk.run_text({ note =>
+        match try run_stamp(note) {
+            .Ok(reply) => Result<str, Problem>.Ok(std.json.encode(reply))
+            .Err(e) => .Err(e)
+        }
+    })
+}
+
+@export("stamp")
+pub fn stamp() -> i32 {
+    provide { extism_pdk.Live, extism_pdk.Wasi } { run() }
+}

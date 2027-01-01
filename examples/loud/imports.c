@@ -2,7 +2,7 @@
  * The functions that this plug-in imports from its host.
  *
  * An Extism plug-in must import them from the module "extism:host/user". Blood
- * 0.0.28 cannot name the module of an import, so each function has one HOST_FN
+ * 0.0.30 cannot name the module of an import, so each function has one HOST_FN
  * line here. Blood calls the function `host_NAME`. Extism passes text and bytes
  * as the offset of a block, in a uint64_t.
  */

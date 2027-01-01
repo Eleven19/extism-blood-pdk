@@ -1,0 +1,9 @@
+/// An example plug-in that uses WASI clock, random, env and files.
+Package {
+    name: "wasi_demo"
+    version: "0.1.0"
+    src: "."
+    caps: []
+    ffi: Ffi { symbols: ["stamp"] }
+    deps: [Dep { name: "extism_pdk", source: .Path { path: "../.." }, allow_ffi: true }]
+}

@@ -42,6 +42,7 @@ If a function does not read input, call it directly. Provide only what it needs:
 | `Config` | `Config.Extism` | [`Config.Fixed`](reference.md#configfixed) |
 | `Vars` | `Vars.Extism` | [`Vars.Memory`](reference.md#varsmemory) |
 | `Http` | `Http.Extism` | [`Http.Fake`](reference.md#httpfake) |
+| `WasiFs` | [`WasiFs.Wasi`](reference.md#wasifswasi) | [`WasiFs.Memory`](reference.md#wasifsmemory) |
 | Your own service | The layer that calls the host | A layer that you write |
 
 If a native test asks for `Live` or for an `Extism` layer, the test program stops and tells you that there is no Extism

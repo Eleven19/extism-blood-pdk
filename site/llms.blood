@@ -4,7 +4,7 @@ namespace site
 /// An index of the site in the llms.txt format.
 pub fn llms_index(version: str, base: str) -> str {
     let out = "# extism-blood-pdk\n\n"
-    out.push("> An Extism plug-in development kit (PDK) for the Blood language (version $version, pinned to Blood 0.0.28). Write WebAssembly plug-ins in Blood, and test them as native code without a host.\n\n")
+    out.push("> An Extism plug-in development kit (PDK) for the Blood language (version $version, pinned to Blood 0.0.30). Write WebAssembly plug-ins in Blood, and test them as native code without a host.\n\n")
     out.push("Every guide and the API reference is available as plain Markdown below, with code examples included. For the complete documentation in one file, read [llms-full.txt]($base/llms-full.txt).\n")
     for section in sections() {
         out.push("\n## ${section.title}\n\n")
@@ -21,7 +21,7 @@ pub fn llms_index(version: str, base: str) -> str {
 /// All documentation pages combined into one Markdown file.
 pub fn llms_full(version: str, pages: [(Page, str)]) -> str {
     let out = "# extism-blood-pdk (v$version)\n\n"
-    out.push("> Complete documentation for extism-blood-pdk, an Extism plug-in development kit for Blood 0.0.28.\n")
+    out.push("> Complete documentation for extism-blood-pdk, an Extism plug-in development kit for Blood 0.0.30.\n")
     for (_page, markdown) in pages {
         out.push("\n---\n\n")
         out.push(markdown.trim())

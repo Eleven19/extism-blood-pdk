@@ -1,6 +1,6 @@
 # Examples
 
-Four complete plug-ins are in the repository. CI builds each of them, and calls it in two Extism hosts.
+Five complete plug-ins are in the repository. CI builds each of them, and calls it in Extism hosts.
 
 ## greet
 
@@ -40,6 +40,17 @@ Calls a [function that only its host has](host-functions.md).
 ```
 
 ```blood examples/loud/loud_tests.blood
+```
+
+## wasi
+
+Uses the opt-in [WASI](build.md#wasi) layers for clock, random bytes, environment variables and files under
+`--allow-path`.
+
+```blood examples/wasi/wasi_demo.blood
+```
+
+```blood examples/wasi/wasi_demo_tests.blood
 ```
 
 ## Run them

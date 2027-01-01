@@ -9,6 +9,7 @@ priv fn sources() -> Vec<(str, str)> {
         ("Variables", "vars.blood")
         ("HTTP", "http.blood")
         ("Blocks of memory", "blocks.blood")
+        ("WASI", "wasi.blood")
         ("Tests", "capture.blood")
     ]
 }

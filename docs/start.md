@@ -2,7 +2,7 @@
 
 This guide makes a plug-in with one function, `greet`. It takes a name and returns a greeting.
 
-You need [Blood](https://github.com/anomalyco/blood) 0.0.28, LLVM 22 with `clang` and `wasm-ld`, and the
+You need [Blood](https://github.com/anomalyco/blood) 0.0.30, LLVM 22 with `clang` and `wasm-ld`, and the
 [Extism CLI](https://github.com/extism/cli). [Build and run](build.md) tells you how to install LLVM.
 
 ## Make the package

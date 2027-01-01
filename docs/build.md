@@ -68,12 +68,46 @@ These options give a plug-in what it asks for:
 | `--log-level info` | Shows [log messages](logging.md) of this level and above. |
 | `--loop 3` | Calls the function three times. [Variables](vars.md) stay. |
 | `--link extism:host/user=shout.wasm` | Gives the plug-in [host functions](host-functions.md) from a module. |
+| `--wasi` | Turns on WASI Preview 1 for the plug-in. |
+| `--allow-path data:/data` | Gives a WASI plug-in access to a host directory. |
 
 On Linux x86-64, use version 1.6.2 of the CLI. The 1.6.3 program
 [crashes at the start](https://github.com/extism/cli/issues/115).
 
 If you set `--memory-max`, also set `--http-response-max`. If you do not, the CLI refuses the answer to each HTTP
 request.
+
+## WASI
+
+By default, build with `--target wasm32-unknown-unknown`. Those modules import only `extism:host/env`, so they run on
+every Extism host, including hosts that have WASI turned off.
+
+An Extism host can also enable WASI Preview 1 (`--wasi` in the Extism CLI, `with_wasi = true` in `libextism`, or
+`useWasi: true` in the JavaScript SDK) and map host directories (`--allow-path` or `allowed_paths`).
+
+Blood 0.0.30 implements only `std.sys.Stdio` natively on `--target wasm32-wasip1` (upstream issue
+[anomalyco/blood#12193](https://github.com/anomalyco/blood/issues/12193)). Until Blood adds native WASI support for the
+other services, this package provides opt-in WASI Preview 1 polyfill layers:
+
+| Need | WASI layer in this package | Native test stand-in |
+| --- | --- | --- |
+| `std.sys.Clock` | [`WasiClock`](reference.md#wasiclock) | `std.sys.Clock.Fixed` or `Clock.Test` |
+| `std.sys.Random` | [`WasiRandom`](reference.md#wasirandom) | `std.sys.Random.Fixed` |
+| `std.sys.Env` | [`WasiEnv`](reference.md#wasienv) | `std.sys.Env.Empty` or `Env.Fixed` |
+| [`WasiFs`](reference.md#wasifs) (preopened dirs) | [`WasiFs.Wasi`](reference.md#wasifswasi) | [`WasiFs.Memory`](reference.md#wasifsmemory) |
+
+Provide [`Wasi`](reference.md#wasi) alongside [`Live`](reference.md#live) in your exported function:
+
+```blood examples/wasi/wasi_demo.blood#stamp
+```
+
+- `Wasi` is not part of `Live`. A plug-in that does not provide `Wasi` imports nothing from `wasi_snapshot_preview1`,
+  and `wasm-ld` strips every WASI function that your plug-in does not call.
+- To also use `std.sys.Stdio`, build with `--target wasm32-wasip1 --emit cdylib` and run the host with `--wasi`.
+- On Windows, the Extism CLI splits `--allow-path HOST:GUEST` on `:`, so an absolute path such as `C:\data:/data` fails.
+  Use a relative host path (for example `--allow-path data:/data`), or put `allowed_paths` in a JSON manifest.
+
+See [`examples/wasi`](examples.md#wasi) for a complete plug-in with native tests.
 
 ## Call it from your program
 

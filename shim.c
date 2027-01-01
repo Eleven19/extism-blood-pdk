@@ -2,7 +2,7 @@
  * The Extism kernel functions, for Blood.
  *
  * An Extism plug-in must import these functions from the module
- * "extism:host/env". Blood 0.0.28 cannot name the import module of an
+ * "extism:host/env". Blood 0.0.30 cannot name the import module of an
  * `extern service`, so this file does. It also copies bytes between the
  * plug-in's memory and the kernel's memory.
  */
