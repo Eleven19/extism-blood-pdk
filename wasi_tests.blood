@@ -1,0 +1,35 @@
+namespace extism_pdk
+
+test "WasiFs.Memory reads, writes, lists and removes files" {
+    provide { WasiFs.Memory([("/data/hello.txt", std.bytes.of_str("hi"))]) } {
+        assert WasiFs.read_text("/data/hello.txt")? == "hi"
+        assert WasiFs.read_text("data/hello.txt")? == "hi"
+        WasiFs.write_text("/data/next.txt", "world")?
+        assert WasiFs.read_text("/data/next.txt")? == "world"
+        WasiFs.create_dir("/data/sub")?
+        let names = WasiFs.list_dir("/data")?
+        assert names.len() == 3
+        assert names.any({ n => n == "hello.txt" })
+        assert names.any({ n => n == "next.txt" })
+        assert names.any({ n => n == "sub" })
+        WasiFs.remove("/data/hello.txt")?
+        let missing = try WasiFs.read("/data/hello.txt")
+        assert missing.is_err()
+    }
+}
+
+test "WasiFs.Memory reports invalid UTF-8 on read_text" {
+    provide { WasiFs.Memory([("/bad.bin", [0xffu8, 0xfeu8])]) } {
+        assert WasiFs.read("/bad.bin")? == [0xffu8, 0xfeu8]
+        let bad: Option<str> = try WasiFs.read_text("/bad.bin")
+        assert bad.is_none()
+    }
+}
+
+test "split_wasi_strings splits NUL-terminated entries at offsets" {
+    let buf: Vec<u8> = [97, 61, 49, 0, 98, 61, 50, 0] // "a=1\0b=2\0"
+    let parts = split_wasi_strings([0u32, 4u32], buf)
+    assert parts.len() == 2
+    assert std.text.from_utf8(parts[0])? == "a=1"
+    assert std.text.from_utf8(parts[1])? == "b=2"
+}

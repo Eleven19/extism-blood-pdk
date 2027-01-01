@@ -43,7 +43,7 @@ pub fn sections() -> Vec<Section> {
         ] }
         Section { title: "Look it up", pages: [
             Page { slug: "reference", title: "API reference", summary: "Every public function, type, service and layer." }
-            Page { slug: "examples", title: "Examples", summary: "Four complete plug-ins, with their tests." }
+            Page { slug: "examples", title: "Examples", summary: "Five complete plug-ins, with their tests." }
             Page { slug: "how-it-works", title: "How it works", summary: "What goes between a plug-in and its host, and why there is a C file." }
             Page { slug: "troubleshooting", title: "Troubleshooting", summary: "What an error message means, and what to do." }
             Page { slug: "changelog", title: "Changelog", summary: "What changed in each version." }

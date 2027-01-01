@@ -6,10 +6,17 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Opt-in WASI Preview 1 polyfill layers (`Wasi`, `WasiClock`, `WasiRandom`, `WasiEnv`, `WasiFs`,
+  `WasiFs.Wasi` and `WasiFs.Memory`) over `wasi.c`, plus `examples/wasi` and WASI documentation in
+  `docs/build.md`. Plug-ins that do not provide `Wasi` keep zero WASI imports.
 - `llms.txt`, `llms-full.txt` and per-page Markdown files (`<slug>.md`) on the documentation site,
   so AI agents can read the guides and API reference as plain Markdown.
 - Inline SVG diagrams across the documentation guides, styled for light and dark mode.
 - A light, dark and system theme switcher in the header of the documentation site.
+
+### Changed
+
+- The package is pinned to Blood 0.0.30.
 
 ## [0.3.1] - 2026-12-31
 

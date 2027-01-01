@@ -5,7 +5,7 @@ Package {
     src: "."
     caps: []
     ffi: Ffi {
-        symbols: ["blood_extism_*"]
-        common: Link { c_sources: ["shim.c"] }
+        symbols: ["blood_extism_*", "blood_wasi_*"]
+        common: Link { c_sources: ["shim.c", "wasi.c"] }
     }
 }

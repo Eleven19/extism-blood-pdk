@@ -91,6 +91,10 @@ for mode in simd no-simd; do
   build count
   build loud
   build relay
+  BLOOD_CPU=$flags blood build wasi_demo.stamp --target wasm32-unknown-unknown --emit cdylib \
+    -o "$work/wasi_demo.wasm"
+  BLOOD_CPU=$flags blood build greet.greet --target wasm32-wasip1 --emit cdylib \
+    -o "$work/greet_wasi.wasm"
 
   call_cli greet '{"name":"Ada"}'
   [ "$status" -eq 0 ] || fail "the call returned $status"
@@ -119,6 +123,28 @@ for mode in simd no-simd; do
   grep -q 'Problem.Status { code: 404 }' "$work/err" || fail "the HTTP status is wrong"
   call_cli relay 'hello' --config "url=$url/echo"
   grep -q 'is not allowed' "$work/err" || fail "the host did not refuse the request"
+
+  # WASI polyfill example: clock, random, env and preopened directory file I/O.
+  rm -rf "$work/wasi_data"
+  mkdir -p "$work/wasi_data"
+  printf 'seed42' >"$work/wasi_data/seed.txt"
+  status=0
+  (cd "$work" && "$extism" call wasi_demo.wasm stamp --input 'hello-world' --wasi \
+    --allow-path 'wasi_data:/data') >"$work/out" 2>"$work/err" || status=$?
+  [ "$status" -eq 0 ] || fail "wasi_demo returned $status"
+  grep -q '"seed":"seed42"' "$work/out" || fail "wasi_demo did not read seed.txt"
+  grep -q '"token_len":16' "$work/out" || fail "wasi_demo did not get random bytes"
+  grep -q '"files":2' "$work/out" || fail "wasi_demo did not list /data"
+  grep -q '^seed42:hello-world:[0-9a-f]\{16\}$' "$work/wasi_data/note.txt" ||
+    fail "wasi_demo did not write note.txt"
+
+  # wasm32-wasip1 build also runs with --wasi.
+  status=0
+  "$extism" call "$work/greet_wasi.wasm" greet --input '{"name":"Ada"}' --wasi \
+    >"$work/out" 2>"$work/err" || status=$?
+  [ "$status" -eq 0 ] || fail "greet on wasm32-wasip1 returned $status"
+  [ "$(cat "$work/out")" = '{"greeting":"Hello, Ada!"}' ] ||
+    fail "greet on wasm32-wasip1 output is wrong"
   echo "ok: $mode, Extism CLI"
 
   [ -n "$libextism" ] || continue

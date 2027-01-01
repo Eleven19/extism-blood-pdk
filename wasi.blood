@@ -1,0 +1,367 @@
+/// Opt-in WASI Preview 1 polyfills for Blood 0.0.30.
+///
+/// Blood 0.0.30 supports only `std.sys.Stdio` natively on `wasm32-wasip1`. This module provides
+/// opt-in layers for `std.sys.Clock`, `std.sys.Random`, `std.sys.Env`, and a focused [[WasiFs]]
+/// service for files under preopened directories (`--allow-path` / `allowed_paths`).
+///
+/// These layers are not in [[Live]]. A plug-in that does not provide them imports nothing from
+/// `wasi_snapshot_preview1` and runs on hosts with WASI disabled.
+namespace extism_pdk
+
+/// The WASI Preview 1 functions that `wasi.c` imports. Use [[Wasi]] or the layers below instead.
+pub shareable extern service WasiKernel {
+    fn clock_now() -> u64 = "blood_wasi_clock_now"
+    fn clock_wall() -> i64 = "blood_wasi_clock_wall"
+    fn clock_sleep(ns: u64) = "blood_wasi_clock_sleep"
+    fn random_get(mut out: [u8]) -> i32 = "blood_wasi_random_get"
+    fn environ_sizes(mut count: u32, mut buf_size: u32) -> i32 = "blood_wasi_environ_sizes"
+    fn environ_get(mut offsets: [u32], mut buf: [u8]) -> i32 = "blood_wasi_environ_get"
+    fn args_sizes(mut count: u32, mut buf_size: u32) -> i32 = "blood_wasi_args_sizes"
+    fn args_get(mut offsets: [u32], mut buf: [u8]) -> i32 = "blood_wasi_args_get"
+    fn fs_open(path: [u8], mode: u32) -> i32 = "blood_wasi_fs_open"
+    fn fs_read(fd: i32, mut out: [u8]) -> i64 = "blood_wasi_fs_read"
+    fn fs_write(fd: i32, bytes: [u8]) -> i64 = "blood_wasi_fs_write"
+    fn fs_close(fd: i32) = "blood_wasi_fs_close"
+    fn fs_remove(path: [u8]) -> i32 = "blood_wasi_fs_remove"
+    fn fs_mkdir(path: [u8]) -> i32 = "blood_wasi_fs_mkdir"
+    fn fs_readdir(fd: i32, cookie: u64, mut out: [u8]) -> i64 = "blood_wasi_fs_readdir"
+}
+
+/// `std.sys.Clock` backed by WASI `clock_time_get` and `poll_oneoff`.
+///
+/// `zone_offset` returns `0` (UTC), because WASI Preview 1 has no local timezone table.
+pub layer WasiClock: std.sys.Clock needs { WasiKernel } {
+    fn now() -> u64 { WasiKernel.clock_now() }
+    fn wall() -> std.time.Timestamp { std.time.Timestamp { ns: WasiKernel.clock_wall() } }
+    fn zone_offset(_t: std.time.Timestamp) -> i64 fails { std.sys.IoError } { 0 }
+    fn sleep(d: std.time.Duration) {
+        if d.ns > 0 { WasiKernel.clock_sleep(d.ns.to_u64()) }
+    }
+}
+
+/// `std.sys.Random` backed by WASI `random_get`.
+pub layer WasiRandom: std.sys.Random needs { WasiKernel } {
+    fn bytes(n: u64) -> Vec<u8> fails { std.os.Errno } {
+        if n == 0 { return [] }
+        let out = Vec.zeroed_u8(n)
+        let err = WasiKernel.random_get(mut out)
+        if err != 0 { fail std.os.Errno { code: err } }
+        out
+    }
+}
+
+/// Reads NUL-terminated strings from a WASI `(offsets, buf)` pair.
+priv fn split_wasi_strings(offsets: [u32], buf: [u8]) -> Vec<Vec<u8>> {
+    let out: Vec<Vec<u8>> = []
+    for i in 0..offsets.len() {
+        let start = offsets[i].to_u64()
+        if start >= buf.len() { continue }
+        let end = std.bytes.find_byte(buf, start, buf.len(), 0)
+        out.push(buf[start..end].to_vec())
+    }
+    out
+}
+
+/// Reads all WASI environment variables as raw `(key, value)` byte entries.
+priv fn read_wasi_environ() -> Vec<std.sys.EnvEntryBytes> needs { WasiKernel } {
+    let count: u32 = 0
+    let buf_size: u32 = 0
+    if WasiKernel.environ_sizes(mut count, mut buf_size) != 0 || count == 0 || buf_size == 0 {
+        return []
+    }
+    let offsets = Vec.filled<u32>(count.to_u64(), 0)
+    let buf = Vec.zeroed_u8(buf_size.to_u64())
+    if WasiKernel.environ_get(mut offsets, mut buf) != 0 { return [] }
+    let entries: Vec<std.sys.EnvEntryBytes> = []
+    for raw in split_wasi_strings(offsets, buf) {
+        let eq = std.bytes.find_byte(raw, 0, raw.len(), '=')
+        if eq >= raw.len() { continue }
+        entries.push(std.sys.EnvEntryBytes {
+            key: std.bytes.Bytes.from_vec(raw[0..eq].to_vec())
+            value: std.bytes.Bytes.from_vec(raw[(eq + 1)..raw.len()].to_vec())
+        })
+    }
+    entries
+}
+
+/// Reads all WASI command-line arguments as raw byte vectors (including argv[0]).
+priv fn read_wasi_args() -> Vec<Vec<u8>> needs { WasiKernel } {
+    let count: u32 = 0
+    let buf_size: u32 = 0
+    if WasiKernel.args_sizes(mut count, mut buf_size) != 0 || count == 0 || buf_size == 0 {
+        return []
+    }
+    let offsets = Vec.filled<u32>(count.to_u64(), 0)
+    let buf = Vec.zeroed_u8(buf_size.to_u64())
+    if WasiKernel.args_get(mut offsets, mut buf) != 0 { return [] }
+    split_wasi_strings(offsets, buf)
+}
+
+/// `std.sys.Env` backed by WASI `environ_get` and `args_get`.
+///
+/// `hostname` fails with `IoKind.Unsupported`, because WASI Preview 1 has no hostname call.
+pub layer WasiEnv: std.sys.Env needs { WasiKernel } {
+    fn var(name: str) -> Option<str> {
+        for entry in move read_wasi_environ() {
+            if std.bytes.cmp(entry.key.view_of(), name) == .Equal {
+                return .Some(std.bytes.Bytes.into_str_lossy(move entry.value))
+            }
+        }
+        .None
+    }
+    fn var_bytes(name: str) -> Option<std.bytes.Bytes> {
+        for entry in move read_wasi_environ() {
+            if std.bytes.cmp(entry.key.view_of(), name) == .Equal { return .Some(move entry.value) }
+        }
+        .None
+    }
+    fn vars_bytes() -> Vec<std.sys.EnvEntryBytes> { read_wasi_environ() }
+    fn arg(i: u64) -> Option<str> {
+        let all = read_wasi_args()
+        let index = i + 1
+        if index >= all.len() { return .None }
+        .Some(std.text.from_utf8_lossy(all[index]))
+    }
+    fn arg0_bytes() -> Option<std.bytes.Bytes> {
+        let all = read_wasi_args()
+        if all.is_empty() { return .None }
+        .Some(std.bytes.Bytes.from_vec(all[0].clone()))
+    }
+    fn arg_bytes(i: u64) -> Option<std.bytes.Bytes> {
+        let all = read_wasi_args()
+        let index = i + 1
+        if index >= all.len() { return .None }
+        .Some(std.bytes.Bytes.from_vec(all[index].clone()))
+    }
+    fn hostname() -> str fails { std.sys.IoError } {
+        fail std.sys.io(.Other { code: 58 }, "hostname")
+    }
+}
+
+/// Maps a WASI Preview 1 errno code to `std.sys.IoKind`.
+priv fn wasi_io_kind(code: i32) -> std.sys.IoKind {
+    match code {
+        2 => .Denied
+        6 => .WouldBlock
+        20 => .Exists
+        28 => .Invalid
+        31 => .IsDir
+        44 => .NotFound
+        54 => .NotDir
+        55 => .NotEmpty
+        63 => .NotPermitted
+        64 => .BrokenPipe
+        73 => .TimedOut
+        _ => .Other { code }
+    }
+}
+
+/// File access under WASI preopened directories (`--allow-path` / `allowed_paths`).
+pub service WasiFs {
+    /// Reads the full bytes of `path`.
+    fn read(path: str) -> Vec<u8> fails { std.sys.IoError };
+    /// Creates or replaces `path` with `bytes`.
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError };
+    /// Removes the file at `path`.
+    fn remove(path: str) fails { std.sys.IoError };
+    /// Creates a directory at `path`.
+    fn create_dir(path: str) fails { std.sys.IoError };
+    /// Lists entry names directly inside directory `path` (excluding `.` and `..`).
+    fn list_dir(path: str) -> Vec<str> fails { std.sys.IoError };
+}
+
+/// [[WasiFs]] backed by WASI Preview 1 preopened directories.
+pub layer WasiFs.Wasi: WasiFs needs { WasiKernel } {
+    fn read(path: str) -> Vec<u8> fails { std.sys.IoError } {
+        let fd = WasiKernel.fs_open(path, 0)
+        if fd < 0 { fail std.sys.io(wasi_io_kind(-fd), path) }
+        defer WasiKernel.fs_close(fd)
+        let out: Vec<u8> = []
+        let chunk = Vec.zeroed_u8(8192)
+        while true {
+            let n = WasiKernel.fs_read(fd, mut chunk)
+            if n < 0 { fail std.sys.io(wasi_io_kind((-n).to_i32()), path) }
+            if n == 0 { break }
+            out.push_bytes(chunk[0..n.to_u64()])
+        }
+        out
+    }
+
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } {
+        let fd = WasiKernel.fs_open(path, 1)
+        if fd < 0 { fail std.sys.io(wasi_io_kind(-fd), path) }
+        defer WasiKernel.fs_close(fd)
+        let at: u64 = 0
+        while at < bytes.len() {
+            let n = WasiKernel.fs_write(fd, bytes[at..bytes.len()])
+            if n < 0 { fail std.sys.io(wasi_io_kind((-n).to_i32()), path) }
+            if n == 0 { fail std.sys.io(.UnexpectedEof, path) }
+            at += n.to_u64()
+        }
+    }
+
+    fn remove(path: str) fails { std.sys.IoError } {
+        let err = WasiKernel.fs_remove(path)
+        if err < 0 { fail std.sys.io(wasi_io_kind(-err), path) }
+    }
+
+    fn create_dir(path: str) fails { std.sys.IoError } {
+        let err = WasiKernel.fs_mkdir(path)
+        if err < 0 { fail std.sys.io(wasi_io_kind(-err), path) }
+    }
+
+    fn list_dir(path: str) -> Vec<str> fails { std.sys.IoError } {
+        let fd = WasiKernel.fs_open(path, 2)
+        if fd < 0 { fail std.sys.io(wasi_io_kind(-fd), path) }
+        defer WasiKernel.fs_close(fd)
+        let names: Vec<str> = []
+        let buf = Vec.zeroed_u8(4096)
+        let cookie: u64 = 0
+        while true {
+            let n = WasiKernel.fs_readdir(fd, cookie, mut buf)
+            if n < 0 { fail std.sys.io(wasi_io_kind((-n).to_i32()), path) }
+            let used = n.to_u64()
+            if used == 0 { break }
+            let pos: u64 = 0
+            let full_entries: u64 = 0
+            while pos + 24 <= used {
+                let r = std.bytes.Reader.new(buf[pos..(pos + 24)])
+                let next_cookie = r.u64_le() ?? break
+                let _ino = r.u64_le() ?? break
+                let namlen = (r.u32_le() ?? break).to_u64()
+                if pos + 24 + namlen > used { break }
+                let name = std.text.from_utf8_lossy(buf[(pos + 24)..(pos + 24 + namlen)])
+                if name != "." && name != ".." { names.push(name) }
+                cookie = next_cookie
+                pos += 24 + namlen
+                full_entries += 1
+            }
+            if used < buf.len() || full_entries == 0 { break }
+        }
+        names
+    }
+}
+
+/// Normalizes a virtual path for [[WasiFs.Memory]]: strips leading/trailing `/` and `./`.
+priv fn normalize_mem_path(path: str) -> str {
+    let s = path.clone()
+    while s.starts_with("/") { s = s[1..s.len()].clone() }
+    while s.starts_with("./") { s = s[2..s.len()].clone() }
+    while s.ends_with("/") { s = s[0..(s.len() - 1)].clone() }
+    if s == "." { "" } else { s }
+}
+
+priv struct MemFsState {
+    priv files: Map<str, Vec<u8>>
+    priv dirs: Map<str, ()>
+}
+
+priv fn new_mem_fs(initial: [(str, Vec<u8>)]) -> std.sync.Shared<std.sync.Mutex<MemFsState>> {
+    let files = Map.new<str, Vec<u8>>()
+    let dirs = Map.new<str, ()>()
+    dirs.insert("", ())
+    for (raw_path, data) in initial {
+        let key = normalize_mem_path(raw_path)
+        files.insert(key.clone(), data.clone())
+        let parts = key.split("/")
+        let prefix = ""
+        for i in 0..(parts.len() - 1) {
+            if !prefix.is_empty() { prefix.push("/") }
+            prefix.push(parts[i])
+            dirs.insert(prefix.clone(), ())
+        }
+    }
+    std.sync.Shared.new_mutex<MemFsState>(MemFsState { files, dirs })
+}
+
+/// Files in memory, for native tests of [[WasiFs]]. Pass `[]` to start empty.
+pub layer WasiFs.Memory(initial: [(str, Vec<u8>)]): WasiFs {
+    let state: std.sync.Shared<std.sync.Mutex<MemFsState>> = new_mem_fs(initial)
+
+    fn read(path: str) -> Vec<u8> fails { std.sys.IoError } {
+        let key = normalize_mem_path(path)
+        std.sync.Shared.with_mutex<MemFsState, Vec<u8>>(state, { mut st =>
+            if st.dirs.contains(key) && !st.files.contains(key) {
+                fail std.sys.io(.IsDir, path)
+            }
+            st.files.get_cloned(key) ?? fail std.sys.io(.NotFound, path)
+        })
+    }
+
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } {
+        let key = normalize_mem_path(path)
+        if key.is_empty() { fail std.sys.io(.IsDir, path) }
+        std.sync.Shared.with_mutex<MemFsState, ()>(state, { mut st =>
+            if st.dirs.contains(key) { fail std.sys.io(.IsDir, path) }
+            let parts = key.split("/")
+            let prefix = ""
+            for i in 0..(parts.len() - 1) {
+                if !prefix.is_empty() { prefix.push("/") }
+                prefix.push(parts[i])
+                st.dirs.insert(prefix.clone(), ())
+            }
+            st.files.insert(key, bytes.to_vec())
+        })
+    }
+
+    fn remove(path: str) fails { std.sys.IoError } {
+        let key = normalize_mem_path(path)
+        std.sync.Shared.with_mutex<MemFsState, ()>(state, { mut st =>
+            if st.files.remove(key).is_none() { fail std.sys.io(.NotFound, path) }
+        })
+    }
+
+    fn create_dir(path: str) fails { std.sys.IoError } {
+        let key = normalize_mem_path(path)
+        std.sync.Shared.with_mutex<MemFsState, ()>(state, { mut st =>
+            if st.files.contains(key) || st.dirs.contains(key) {
+                fail std.sys.io(.Exists, path)
+            }
+            st.dirs.insert(key, ())
+        })
+    }
+
+    fn list_dir(path: str) -> Vec<str> fails { std.sys.IoError } {
+        let dir = normalize_mem_path(path)
+        std.sync.Shared.with_mutex<MemFsState, Vec<str>>(state, { mut st =>
+            if !st.dirs.contains(dir) { fail std.sys.io(.NotFound, path) }
+            let seen = Set.new<str>()
+            let out: Vec<str> = []
+            let prefix = if dir.is_empty() { "" } else { "$dir/" }
+            for name in st.files.keys_view() {
+                let rest = if prefix.is_empty() {
+                    name.clone()
+                } else {
+                    std.text.strip_prefix(name, prefix) catch { std.NotFound { .. } => continue }
+                }
+                let child = rest.split("/")[0].clone()
+                if !child.is_empty() && seen.insert(child.clone()) { out.push(child) }
+            }
+            for d in st.dirs.keys_view() {
+                if d.is_empty() || d == dir { continue }
+                let rest = if prefix.is_empty() {
+                    d.clone()
+                } else {
+                    std.text.strip_prefix(d, prefix) catch { std.NotFound { .. } => continue }
+                }
+                let child = rest.split("/")[0].clone()
+                if !child.is_empty() && seen.insert(child.clone()) { out.push(child) }
+            }
+            out
+        })
+    }
+}
+
+/// Reads `path` as UTF-8 text, or fails with `IoError` or `Malformed`.
+pub fn WasiFs.read_text(path: str) -> str needs { WasiFs } fails { std.sys.IoError, std.Malformed } {
+    std.Vec.into_str(WasiFs.read(path)?)?
+}
+
+/// Creates or replaces `path` with `text`.
+pub fn WasiFs.write_text(path: str, text: str) needs { WasiFs } fails { std.sys.IoError } {
+    WasiFs.write(path, text)?
+}
+
+/// All WASI Preview 1 polyfill layers together. Provide alongside [[Live]] when the host enables
+/// WASI (`--wasi`).
+pub layer Wasi = { WasiKernel, WasiClock, WasiRandom, WasiEnv, WasiFs.Wasi }

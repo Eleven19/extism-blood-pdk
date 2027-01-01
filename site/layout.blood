@@ -160,13 +160,14 @@ pub fn home_page(root: str, base: str, assets: Assets = Assets {}) -> html.Html 
         <tr><td><a href="$base/config/"><code>Config</code></a></td><td>Settings</td><td><a href="$base/reference/#configfixed"><code>Config.Fixed</code></a></td></tr>
         <tr><td><a href="$base/vars/"><code>Vars</code></a></td><td>Data that stays between calls</td><td><a href="$base/reference/#varsmemory"><code>Vars.Memory</code></a></td></tr>
         <tr><td><a href="$base/http/"><code>Http</code></a></td><td>Requests to the servers that it allows</td><td><a href="$base/reference/#httpfake"><code>Http.Fake</code></a></td></tr>
+        <tr><td><a href="$base/build/#wasi"><code>WasiFs</code></a></td><td>Files in preopened WASI directories</td><td><a href="$base/reference/#wasifsmemory"><code>WasiFs.Memory</code></a></td></tr>
         <tr><td><a href="$base/host-functions/">Your own service</a></td><td>Functions that only your host has</td><td>A layer that you write</td></tr>
         </tbody></table></div>
         </section>
         <section class="routes"><h2>Documentation</h2><div>$routes</div></section>
         <section class="status"><h2>Before you use it</h2>
         <p>This package is experimental, and Blood is pre-alpha. Each version of the package is for one version of
-        Blood, now 0.0.28. A later Blood version can break it.</p></section>
+        Blood, now 0.0.30. A later Blood version can break it.</p></section>
         </main>
         """
     let summary = "A plug-in development kit for Extism, in the Blood language."
